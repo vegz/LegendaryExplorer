@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Standalone Dialogue Editor: its own DialogueEditor.exe that opens straight into Legendary Explorer's Dialogue Editor
+    (no LEX main window) and runs alongside LEX. It uses LEX's code, so LEX's files ship next to it.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Configurations>Debug;Release;WinAzureRelease;WinAzureTest</Configurations>
+    <AssemblyName>DialogueEditor</AssemblyName>
+    <RootNamespace>DialogueEditorApp</RootNamespace>
+    <StartupObject>DialogueEditorApp.Program</StartupObject>
+    <ApplicationIcon>..\LegendaryExplorer\Tools\Icons\dialogueeditor_256x256.ico</ApplicationIcon>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <Product>Dialogue Editor</Product>
+    <Description>Legendary Explorer's Dialogue Editor as its own app.</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LegendaryExplorer\LegendaryExplorer.csproj" />
+  </ItemGroup>
+
+  <!-- LEX copies its helper tools (audio decoders etc.) next to its exe after building; do the same here -->
+  <Target Name="CopyLexExec" AfterTargets="Build">
+    <Exec Command="xcopy /f /e /y /i /q &quot;$(MSBuildThisFileDirectory)..\LegendaryExplorer\Resources\exec&quot; &quot;$(OutDir)exec\&quot;" />
+  </Target>
+  <Target Name="PublishLexExec" AfterTargets="Publish">
+    <Exec Command="xcopy /f /e /y /i /q &quot;$(MSBuildThisFileDirectory)..\LegendaryExplorer\Resources\exec&quot; &quot;$(PublishDir)exec\&quot;" />
+  </Target>
+</Project>

@@ -62,6 +62,23 @@
                 Camera speed can be edited in the Viewport toolbar, and holding shift while moving will increase that speed by 10x.
                 In the toolbar, you may also select Top Down mode, which shows an orthographic projection of the level.
                 Clip height controls the Z-axis height below which the level will be drawn in that mode, so that you may see above and below ceilings.
+                The Front and Side modes work the same way, clipped along the axis they look in. (Numpad 5, 1 and 3 toggle the three modes.)
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                Ctrl+1 to Ctrl+9 save camera bookmarks, and 1 to 9 return to them. They're kept with the level set, as long as it's in the Recent menu.
+            </TextBlock>
+
+            <TextBlock Style="{StaticResource HelpHeading}" Text="Selecting, Snapping and Hiding"/>
+            <TextBlock Style="{StaticResource HelpBody}">
+                Hold Ctrl+Alt and drag with the left mouse button to select every actor you can see that is wholly inside the box. Hold Shift as well to add them to the selection.
+                The Edit menu can also select every visible actor with the same mesh, material or class as the selection, or invert it (Ctrl+I).
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                End moves the selected actors straight up or down onto the floor below them. Shift+End also tilts them to match its slope, keeping yaw but resetting pitch and roll.
+                Floors are terrain, BSP, and static meshes that cast baked shadows; other meshes are passed through.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                H hides the selected actors in the viewport, Shift+H hides everything else, and Ctrl+H shows them all again. This never changes the level itself.
             </TextBlock>
 
             <TextBlock Style="{StaticResource HelpHeading}" Text="Controller Bindings"/>

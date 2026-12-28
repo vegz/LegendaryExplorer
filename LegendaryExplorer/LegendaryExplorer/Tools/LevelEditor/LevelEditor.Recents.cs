@@ -52,6 +52,9 @@ public class RecentFileSet
     /// <summary>Where the camera was when the set was last closed. Null for a set never closed since this was recorded</summary>
     public RecentCameraView Camera { get; set; }
 
+    /// <summary>The camera bookmarks saved with the set, by number (1 to 9)</summary>
+    public Dictionary<int, RecentCameraView> Bookmarks { get; set; } = [];
+
     /// <summary>Where the first file is: Basegame, the DLC folder it's in, or its directory if it's outside the game</summary>
     [JsonIgnore]
     public string LocationText => FilePaths.Count == 0 ? "" : DescribeLocation(Game, FilePaths[0]);
@@ -135,7 +138,8 @@ public partial class LevelEditor
         var currentPaths = OpenFiles.Select(f => f.FilePath).ToList();
 
         //(the set keeps its camera until it's closed again)
-        RecentCameraView camera = FindRecentSet(currentPaths[0])?.Camera;
+        var known = FindRecentSet(currentPaths[0]);
+        RecentCameraView camera = known?.Camera;
         RecentSets.RemoveAll(set => set.FilePaths.Count > 0 && IsSameFile(set.FilePaths[0], currentPaths[0]));
 
         RecentSets.Insert(0, new RecentFileSet
@@ -143,7 +147,8 @@ public partial class LevelEditor
             Game = Game,
             FilePaths = currentPaths,
             ReadOnlyFilePaths = OpenFiles.Where(f => f.IsMarkedReadOnly).Select(f => f.FilePath).ToList(),
-            Camera = camera
+            Camera = camera,
+            Bookmarks = known?.Bookmarks ?? []
         });
 
         while (RecentSets.Count > MaxRecentSets)

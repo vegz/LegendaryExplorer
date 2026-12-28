@@ -29,6 +29,9 @@
                     </Style>
                 </Button.Style>
             </Button>
+            <CheckBox Name="chkSaveToOther" Content="{Binding SaveToOtherTlkText}" IsChecked="{Binding SaveToOtherTlk}" VerticalAlignment="Center" Margin="4,0"
+                      ToolTip="When you commit or import, make the same changes in the other version of this TLK. Only strings you changed are copied. Turn this off for a line that should be different for male and female Shepard."
+                      Visibility="{Binding HasOtherTlk, Converter={StaticResource BoolToVisibilityConverter}}"/>
             <TextBox Name="boxSearch" Height="26" Width="160" TextWrapping="Wrap" HorizontalAlignment="Left" KeyUp="Evt_KeyUp" VerticalAlignment="Stretch"/>
             <Button Name="btnSearch" Command="{Binding SearchCommand}" Content="Search" ToolTip="Search strings" Padding="5,0" VerticalAlignment="Stretch"/>
             <Separator Style="{DynamicResource {x:Static ToolBar.SeparatorStyleKey}}" />

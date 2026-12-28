@@ -85,6 +85,12 @@
     <Platform Project="x64" />
     <Build Solution="WinAzureTest|*" Project="false" />
   </Project>
+  <Project Path="DialogueEditorApp/DialogueEditorApp.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="WikiConversationImporter/WikiConversationImporter.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="Xceed.Wpf.Toolkit/DotNetProjects.Wpf.Extended.Toolkit.csproj">
     <Platform Project="x64" />
   </Project>

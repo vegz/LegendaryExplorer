@@ -21,6 +21,11 @@
     <MenuItem Header="Trigger GetProperties() on current export" Click="RefreshProperties_Clicked"/>
     <MenuItem Header="Trigger ObjectBinary GetNames() on current export" Click="TriggerObjBinGetNames_Clicked"/>
     <MenuItem Header="Trigger ObjectBinary GetUIndexes() on current export" Click="TriggerObjBinGetUIndexes_Clicked"/>
+    <MenuItem Header="Save decompressed copy..." Click="SaveDecompressedCopy_Click" ToolTip="Saves an uncompressed copy of this file (the file on disk, without unsaved changes) wherever you choose. The open file is left as it is."/>
+    <MenuItem Header="Move package-stored textures to mod TFC">
+        <MenuItem Header="This file" Click="ExternalizeTexturesFile_Click" ToolTip="Moves this package's textures' package-stored mips (all but the smallest 6) into its mod's Textures_DLC_MOD_X.tfc and saves the file, after asking."/>
+        <MenuItem Header="Every file in this file's mod" Click="ExternalizeTexturesMod_Click" ToolTip="The same for every package in this file's CookedPCConsole folder, sharing identical mips, and saves each changed package."/>
+    </MenuItem>
     <MenuItem Header="Rebuild Object Infos">
         <MenuItem Header="Build ALL OT/LE Object Infos" Click="BuildAllObjectInfo_Clicked"/>
         <Separator/>

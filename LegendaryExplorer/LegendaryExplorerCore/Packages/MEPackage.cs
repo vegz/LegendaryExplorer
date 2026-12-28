@@ -864,7 +864,14 @@ namespace LegendaryExplorerCore.Packages
 
                 UpdateOffsets(e, oldDataOffset);
 
-                ms.Write(e.DataReadOnly);
+                if (GetDataWithBulkDataOffsets(e) is { } dataWithOffsets)
+                {
+                    ms.Write(dataWithOffsets);
+                }
+                else
+                {
+                    ms.Write(e.DataReadOnly);
+                }
                 //update size and offset in already-written header
                 long pos = ms.Position;
                 ms.JumpTo(e.HeaderOffset + 32);
@@ -1264,6 +1271,35 @@ namespace LegendaryExplorerCore.Packages
 
             ms.WriteInt32((int)(ms.Position - pos)); // Size of the LECL data & version tag in bytes
             ms.Write(LECPackageTag);
+        }
+
+        /// <summary>
+        /// LE1 reads the bulk data (texture mips, vertex light-maps, mesh triangles, sounds) of an uncompressed package from the file offsets stored with it, so they
+        /// must be right for where the export is being saved, or the game reads garbage (e.g. rainbow light-maps). It doesn't use them in compressed packages.
+        /// The export isn't changed. Its DataOffset must already be updated
+        /// </summary>
+        /// <returns>The export's data with updated offsets, or null if it can be written as it is</returns>
+        private static byte[] GetDataWithBulkDataOffsets(ExportEntry e)
+        {
+            if (e.Game != MEGame.LE1 || e.IsDefaultObject) return null;
+            if (!e.IsTexture() && e.ClassName is not ("TextureCube" or "TextureRenderTarget2D" or "StaticMesh" or "SkeletalMesh" or "SoundNodeWave"
+                or "StaticMeshComponent" or "DecalComponent" or "ModelComponent")) return null;
+            try
+            {
+                byte[] data = e.Data;
+                int binStart = e.propsEnd();
+                if (data.Length - binStart <= 4 || ObjectBinary.From(e) is not { } binary) return null;
+                byte[] updated = binary.ToBytes(e.FileRef, e.DataOffset + binStart);
+                // Only offsets may change. If anything else would, the binary wasn't fully understood
+                if (updated.Length != data.Length - binStart) return null;
+                updated.CopyTo(data, binStart);
+                return data;
+            }
+            catch (Exception ex)
+            {
+                LECLog.Error($"Could not update the bulk data offsets of {e.InstancedFullPath}: {ex.Message}");
+                return null;
+            }
         }
 
         //Must not change export's DataSize!

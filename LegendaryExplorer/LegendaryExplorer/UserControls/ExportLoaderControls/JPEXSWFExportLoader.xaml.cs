@@ -51,11 +51,9 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
         private void GetJPEXInstallationStatus()
         {
             if (JPEXIsInstalled) return;
-            try
+            foreach (string installDir in GetPossibleJPEXInstallDirs())
             {
-                using RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\JPEXS\FFDec");
-                if (Convert.ToInt32(key?.GetValue("installed", 0)) == 1 &&
-                    key?.GetValue("installDir") is string installDir)
+                try
                 {
                     string executable = Path.Combine(installDir, "ffdec.exe");
                     if (File.Exists(executable))
@@ -65,13 +63,52 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
                         return;
                     }
                 }
-            }
-            catch
-            {
-                //ignore
+                catch
+                {
+                    //ignore
+                }
             }
             JPEXIsInstalled = false;
             JPEXExecutableLocation = null;
+        }
+
+        /// <summary>
+        /// The folders JPEXS might be installed in. Not every installer writes the per-user registry key,
+        /// so the machine-wide ones and the default install folders are checked too
+        /// </summary>
+        private static List<string> GetPossibleJPEXInstallDirs()
+        {
+            var dirs = new List<string>();
+            foreach (RegistryHive hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+            {
+                foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                {
+                    try
+                    {
+                        using RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, view);
+                        using RegistryKey key = baseKey.OpenSubKey(@"Software\JPEXS\FFDec");
+                        if (key?.GetValue("installDir") is string installDir && !string.IsNullOrWhiteSpace(installDir))
+                        {
+                            dirs.Add(installDir);
+                        }
+                    }
+                    catch
+                    {
+                        //ignore
+                    }
+                }
+            }
+            foreach (string programs in new[]
+                     {
+                         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs")
+                     })
+            {
+                dirs.Add(Path.Combine(programs, "FFDec"));
+                dirs.Add(Path.Combine(programs, "JPEXS Free Flash Decompiler"));
+            }
+            return dirs;
         }
 
         private void LoadCommands()

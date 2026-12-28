@@ -119,6 +119,43 @@ namespace LegendaryExplorer.Tools.PackageEditor
         public ObservableCollectionExtended<IEntry> BackwardsEntries { get; } = new();
         public ObservableCollectionExtended<IEntry> ForwardsEntries { get; } = new();
 
+        public LevelActorFilter LevelFilter { get; } = new();
+
+        /// <summary>
+        /// Shows and hides nodes after the user changed the level filter, keeping the selected one selected if it's still there
+        /// </summary>
+        private void ApplyLevelFilter()
+        {
+            TreeViewEntry selected = SelectedItem;
+            for (TreeViewEntry node = selected; node is not null; node = node.Parent)
+            {
+                if (!LevelFilter.IsShown(node))
+                {
+                    SelectedItem = node.Parent;
+                    selected = node.Parent;
+                }
+            }
+
+            // Refreshing makes the tree select PersistentLevel if what's selected was in it
+            SuppressSelectionEvent = true;
+            LevelFilter.Refresh();
+            if (selected is not null)
+            {
+                SelectedItem = selected;
+            }
+            SuppressSelectionEvent = false;
+        }
+
+        private void LevelFilterTypes_Click(object sender, RoutedEventArgs e)
+        {
+            LevelFilter.UpdateTypes();
+            LevelFilterTypes_Popup.IsOpen = true;
+        }
+
+        private void LevelFilterShowAll_Click(object sender, RoutedEventArgs e) => LevelFilter.ShowAllTypes(true);
+
+        private void LevelFilterHideAll_Click(object sender, RoutedEventArgs e) => LevelFilter.ShowAllTypes(false);
+
         private TreeViewEntry _selectedItem;
         public TreeViewEntry SelectedItem
         {
@@ -126,6 +163,14 @@ namespace LegendaryExplorer.Tools.PackageEditor
             set
             {
                 var oldIndex = _selectedItem?.UIndex;
+                if (LevelFilter.Reveal(value))
+                {
+                    // It's hidden by the filter, and the tree can only select what it shows
+                    bool wasSuppressed = SuppressSelectionEvent;
+                    SuppressSelectionEvent = true;
+                    LevelFilter.Refresh();
+                    SuppressSelectionEvent = wasSuppressed;
+                }
                 // Some weird oddity exists in TreeView WPF where it selects the node twice when expanding stuff
                 // and it makes first selection sometimes reset to nothing.
                 // This is hack to make it not do that.
@@ -1803,7 +1848,8 @@ namespace LegendaryExplorer.Tools.PackageEditor
 
                 BusyText = "Performing reference check...";
                 IsBusy = true;
-                var positionInBranch = selected.Parent.Sublinks.IndexOf(selected);
+                List<TreeViewEntry> branch = selected.Parent.Sublinks.Where(node => node == selected || LevelFilter.IsShown(node)).ToList();
+                var positionInBranch = branch.IndexOf(selected);
                 Task.Run(() =>
                 {
                     List<IEntry> itemsToTrash = selected.FlattenTree().OrderByDescending(x => x.UIndex).Select(tvEntry => tvEntry.Entry).ToList();
@@ -1834,13 +1880,13 @@ namespace LegendaryExplorer.Tools.PackageEditor
                     int newSelection = selected.Entry.Parent?.UIndex ?? 0; // The parent
                     if (positionInBranch > 0)
                     {
-                        if (selected.Parent.Sublinks.Count > positionInBranch + 1) // Node has not been removed yet from the entry tree so we have to check +1
+                        if (branch.Count > positionInBranch + 1) // Node has not been removed yet from the entry tree so we have to check +1
                         {
-                            newSelection = selected.Parent.Sublinks[positionInBranch + 1].UIndex; // Go to the item that will be shifted into our position
+                            newSelection = branch[positionInBranch + 1].UIndex; // Go to the item that will be shifted into our position
                         }
                         else if (positionInBranch > 0) // go to the previous item
                         {
-                            newSelection = selected.Parent.Sublinks[positionInBranch - 1].UIndex; // Go to the item that is was before our item
+                            newSelection = branch[positionInBranch - 1].UIndex; // Go to the item that is was before our item
                         }
                     }
 
@@ -3056,6 +3102,7 @@ namespace LegendaryExplorer.Tools.PackageEditor
             InitializeComponent();
             DataContext = this;
             ((FrameworkElement)Resources["EntryContextMenu"]).DataContext = this;
+            LevelFilter.Changed = ApplyLevelFilter;
 
             // LeftSide_ListView is a ListBoxScroll (a ListBox subclass); for reasons not fully understood,
             // implicit style resolution doesn't pick up the dark ListBox style for it the way it does for
@@ -3219,6 +3266,7 @@ namespace LegendaryExplorer.Tools.PackageEditor
             {
                 var nodes = prevTask.GetAwaiter().GetResult();
                 ResetTreeView();
+                LevelFilter.SetTree(nodes);
                 AllTreeViewNodesX.AddRange(nodes);
 
                 IsLoadingFile = false;
@@ -4550,6 +4598,7 @@ namespace LegendaryExplorer.Tools.PackageEditor
                 }
             }
             AllTreeViewNodesX.ClearEx();
+            LevelFilter.Clear();
         }
 
         private void OpenIn_Clicked(object sender, RoutedEventArgs e)

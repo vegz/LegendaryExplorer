@@ -789,6 +789,46 @@ namespace LegendaryExplorer.UserControls.PackageEditorControls
             PackageEditorExperimentsM.ExportDecookedObject(GetPEWindow());
         }
 
+        private void SaveDecompressedCopy_Click(object sender, RoutedEventArgs e)
+        {
+            var pe = GetPEWindow();
+            string source = pe?.Pcc?.FilePath;
+            if (source == null || !File.Exists(source))
+            {
+                MessageBox.Show(pe, "Open a package that's saved on disk first.", "Save decompressed copy");
+                return;
+            }
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Save decompressed copy",
+                FileName = Path.GetFileNameWithoutExtension(source) + "_decompressed" + Path.GetExtension(source),
+                Filter = $"Package (*{Path.GetExtension(source)})|*{Path.GetExtension(source)}",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            };
+            if (dlg.ShowDialog(pe) != true) return;
+            try
+            {
+                using var input = new MemoryStream(File.ReadAllBytes(source));
+                using var output = MEPackage.GetDecompressedPackageStream(input);
+                File.WriteAllBytes(dlg.FileName, output.ToArray());
+                MessageBox.Show(pe, $"Saved {dlg.FileName} ({output.Length / 1048576.0:0.0} MB, uncompressed).", "Save decompressed copy");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(pe, $"Couldn't save a decompressed copy: {ex.Message}", "Save decompressed copy");
+            }
+        }
+
+        private void ExternalizeTexturesFile_Click(object sender, RoutedEventArgs e)
+        {
+            TextureExternalizer.ExternalizeCurrentFile(GetPEWindow());
+        }
+
+        private void ExternalizeTexturesMod_Click(object sender, RoutedEventArgs e)
+        {
+            TextureExternalizer.ExternalizeModFolder(GetPEWindow());
+        }
+
         private void MScanner_Click(object sender, RoutedEventArgs e)
         {
             PackageEditorExperimentsM.MScanner(GetPEWindow());

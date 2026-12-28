@@ -321,13 +321,16 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
 
             //Get Original Values, for comparison.
             StructProperty specDirection = properties.GetProp<StructProperty>("Direction");
-            if (specDirection == null) return false;
+            IntProperty origDistanceProp = properties.GetProp<IntProperty>("Distance");
+            if (specDirection == null || origDistanceProp == null)
+            {
+                PathDrawing.SetDistanceAndDirection(reachSpecExport, PathDrawing.GetLocation(startNode), PathDrawing.GetLocation(endNode));
+                return true;
+            }
 
             float origX = specDirection.GetProp<FloatProperty>("X");
             float origY = specDirection.GetProp<FloatProperty>("Y");
             float origZ = specDirection.GetProp<FloatProperty>("Z");
-            IntProperty origDistanceProp = properties.GetProp<IntProperty>("Distance");
-            if (origDistanceProp == null) return false;
 
             int origDistance = origDistanceProp.Value;
             int calculatedProperDistance = PathEdUtils.RoundDoubleToInt(distance);

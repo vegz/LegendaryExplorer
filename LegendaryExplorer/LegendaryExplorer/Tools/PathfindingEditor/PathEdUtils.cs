@@ -11,6 +11,7 @@ using LegendaryExplorerCore.Packages;
 using LegendaryExplorerCore.Packages.CloningImportingAndRelinking;
 using LegendaryExplorerCore.Unreal;
 using LegendaryExplorerCore.Unreal.BinaryConverters;
+using LegendaryExplorerCore.Unreal.ObjectInfo;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -27,7 +28,7 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
         public static void GenerateNewNavGUID(ExportEntry export)
         {
             StructProperty guidProp = export.GetProperty<StructProperty>("NavGuid");
-            if (guidProp != null)
+            if (guidProp != null || export.IsA("NavigationPoint"))
             {
                 export.WriteProperty(CommonStructs.GuidProp(Guid.NewGuid(), "NavGuid"));
             }
@@ -69,15 +70,17 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
                 var endGuid = properties.GetProp<StructProperty>("End").GetProp<StructProperty>("Guid");
                 endGuid.Properties = externalGUIDProperties;
                 outgoingSpec.WriteProperties(properties);
+                PathDrawing.SetDistanceAndDirection(outgoingSpec, PathDrawing.GetLocation(startNode), PathDrawing.GetLocation(destinationNode));
 
                 //Add to source node prop
-                ArrayProperty<ObjectProperty> PathList = startNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList");
+                ArrayProperty<ObjectProperty> PathList = startNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList") ?? new ArrayProperty<ObjectProperty>("PathList");
                 PathList.Add(new ObjectProperty(outgoingSpec.UIndex));
                 startNode.WriteProperty(PathList);
             }
             else
             {
                 var outgoingSpec = internalCreateReachSpec(startNode.FileRef, reachSpecClass, cache, start: startNode.UIndex, end: destinationNode.UIndex, collisionRadius: size.SpecRadius, collisionHeight: size.SpecHeight);
+                PathDrawing.SetDistanceAndDirection(outgoingSpec, PathDrawing.GetLocation(startNode), PathDrawing.GetLocation(destinationNode));
 
                 if (reachSpecClass == "Engine.SlotToSlotReachSpec")
                 {
@@ -85,13 +88,14 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
                 }
 
                 //Add to source node prop
-                var PathList = startNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList");
+                var PathList = startNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList") ?? new ArrayProperty<ObjectProperty>("PathList");
                 PathList.Add(new ObjectProperty(outgoingSpec.UIndex));
                 startNode.WriteProperty(PathList);
 
                 if (createTwoWay)
                 {
                     var incomingSpec = internalCreateReachSpec(startNode.FileRef, reachSpecClass, cache, start: destinationNode.UIndex, end: startNode.UIndex, collisionRadius: size.SpecRadius, collisionHeight: size.SpecHeight);
+                    PathDrawing.SetDistanceAndDirection(incomingSpec, PathDrawing.GetLocation(destinationNode), PathDrawing.GetLocation(startNode));
 
                     if (reachSpecClass == "Engine.SlotToSlotReachSpec")
                     {
@@ -99,7 +103,7 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
                     }
 
                     //Add reachspec to destination node's path list (returning)
-                    var DestPathList = destinationNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList");
+                    var DestPathList = destinationNode.GetProperty<ArrayProperty<ObjectProperty>>("PathList") ?? new ArrayProperty<ObjectProperty>("PathList");
                     DestPathList.Add(new ObjectProperty(incomingSpec.UIndex));
                     destinationNode.WriteProperty(DestPathList);
                 }

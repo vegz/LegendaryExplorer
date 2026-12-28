@@ -141,6 +141,10 @@
                               ToolTip="Search by string or text" />
                     <Separator />
                     <MenuItem Header="Manage TLKs" Command="{Binding LoadTLKManagerCommand}" ToolTip="Load TLK Manager" />
+                    <MenuItem Header="Build LE1 conversations from wiki..." Click="BuildConversationsFromWiki_Click"
+                              ToolTip="Build conversations from a Mass Effect Wiki cut-content page into a new package, linked to your TLK table and .icb/.isb banks." />
+                    <MenuItem Header="Preview wiki conversation..." Click="PreviewWikiConversation_Click"
+                              ToolTip="Paste a Mass Effect Wiki cut-content page URL or its markup and see how it would be read. Nothing is written." />
                     <MenuItem Header="Force Refresh" Command="{Binding ForceRefreshCommand}" InputGestureText="F5"
                               ToolTip="Force full refresh of Dialogue" />
                     <MenuItem Header="Save Image" Command="{Binding SaveImageCommand}"

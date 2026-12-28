@@ -50,6 +50,8 @@ namespace LegendaryExplorer.Tools.AssetDatabase
 
         public List<ConvoLine> Lines { get; set; } = new();
 
+        public List<RemoteEventRecord> RemoteEvents { get; set; } = new();
+
         public PlotUsageDB PlotUsages { get; set; } = new();
 
         public AssetDB(MEGame meGame, string GenerationDate, string databaseVersion, IEnumerable<FileNameDirKeyPair> FileList, IEnumerable<string> ContentDir)
@@ -84,6 +86,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
             GUIElements.Clear();
             Conversations.Clear();
             Lines.Clear();
+            RemoteEvents.Clear();
             PlotUsages.ClearRecords();
         }
 
@@ -99,6 +102,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
             GUIElements.AddRange(from.GUIElements);
             Conversations.AddRange(from.Conversations);
             Lines.AddRange(from.Lines);
+            RemoteEvents.AddRange(from.RemoteEvents);
             PlotUsages.AddRecords(from.PlotUsages);
         }
     }
@@ -520,6 +524,46 @@ namespace LegendaryExplorer.Tools.AssetDatabase
     public sealed record GUIUsage(int FileKey, int UIndex, bool IsInMod) : IAssetUsage
     {
         public GUIUsage() : this(default, default, default) { }
+    }
+
+    /// <summary>
+    /// A Kismet remote event name: where it is listened for (SeqEvent_RemoteEvent) and where it is fired (SeqAct_ActivateRemoteEvent)
+    /// </summary>
+    public class RemoteEventRecord : IAssetRecord
+    {
+        public string EventName { get; set; }
+
+        public bool IsModOnly { get; set; }
+
+        [IgnoredMember] public IEnumerable<IAssetUsage> AssetUsages => Usages;
+
+        public List<RemoteEventUsage> Usages { get; set; } = new();
+
+        [IgnoredMember] public int ListenerCount => Usages.Count(u => !u.IsActivator);
+
+        [IgnoredMember] public int ActivatorCount => Usages.Count(u => u.IsActivator);
+
+        /// <summary>Fired somewhere but never listened for, or listened for but never fired (in the scanned files)</summary>
+        [IgnoredMember] public bool IsUnpaired => ListenerCount == 0 || ActivatorCount == 0;
+
+        public RemoteEventRecord(string eventName, bool isModOnly)
+        {
+            EventName = eventName;
+            IsModOnly = isModOnly;
+        }
+
+        public RemoteEventRecord()
+        { }
+    }
+
+    /// <summary>
+    /// One Kismet object that uses a remote event. <see cref="IsActivator"/>: it fires the event; otherwise it is the event that listens for it.
+    /// </summary>
+    public sealed record RemoteEventUsage(int FileKey, int UIndex, bool IsInMod, bool IsActivator, string ObjectPath) : IAssetUsage
+    {
+        public RemoteEventUsage() : this(default, default, default, default, default) { }
+
+        [IgnoredMember] public string Role => IsActivator ? "Activates" : "Listens";
     }
 
     public class Conversation

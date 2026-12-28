@@ -16,6 +16,13 @@
         <MenuItem Header="Add speaker to all dialogues with shared FXAs" Click="AddSharedFXASpeakerToAll_Click"/>
         <MenuItem Header="LE2/LE3: Extract all audio from game for a specific speaker tag" Click="ExtractAllAudioBySpeakerTag_Click"/>
     </MenuItem>
+    <MenuItem Header="Wiki conversation import">
+        <MenuItem Header="Preview wiki conversation..." Click="PreviewWikiConversation_Click" ToolTip="Paste a Mass Effect Wiki cut-content page URL or its markup and see how it would be read. Nothing is written."/>
+    </MenuItem>
+    <MenuItem Header="FaceFX">
+        <MenuItem Header="Generate LE1 FaceFX Set for Selected Speaker" Click="GenerateFaceFXSetForSpeaker_Click" ToolTip="Makes the speaker's male and female FaceFX sets with every line they have audio for, and adds the SoundCues of lines that are in the sound bank but aren't set up yet. Existing lip sync is kept."/>
+        <MenuItem Header="Batch Generate LE1 FaceFX Sets for Conversation" Click="GenerateFaceFXSetsForConversation_Click" ToolTip="Makes the FaceFX sets of every speaker in the conversation."/>
+    </MenuItem>
     <MenuItem Header="Exkywor's buttons for lazy people">
             <MenuItem Header="Change Audio Node StringRef" Click="UpdateAudioNodeStrRef_Click" ToolTip="Updates an audio node's VOElements, FXA, and Wwisestream StrRefs."/>
         <MenuItem Header="Clone Node and Sequence" Click="CloneNodeAndSequence_Click" ToolTip="Clones a dialogue node along with its linked sequence, and give it a unique ID."/>

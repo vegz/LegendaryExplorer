@@ -687,43 +687,75 @@ namespace LegendaryExplorer.DialogueEditor
                 }
             }
 
-            if (SelectedConv != null && SelectedConv.IsFirstParsed == false) //Get Active setup pronto.
+            // One broken conversation shouldn't stop the whole file from loading: skip it and say which one and why
+            var failures = new List<string>();
+            void RecordFailure(ConversationExtended conv, Exception ex)
             {
-                SelectedConv.ParseStartingList();
-                SelectedConv.ParseSpeakers();
-                GenerateSpeakerList();
-                SelectedConv.ParseEntryList(TLKLookup);
-                SelectedConv.ParseReplyList(TLKLookup);
-                SelectedConv.ParseScripts();
-                SelectedConv.ParseNSFFX();
-                SelectedConv.ParseSequence();
-                SelectedConv.ParseWwiseBank();
-                SelectedConv.ParseStageDirections(TLKLookup);
-
-                SelectedConv.IsFirstParsed = true;
-                SelectedConv.DetailedParse();
+                conv.IsFirstParsed = true; // don't retry it on every reload
+                var messages = new List<string>();
+                for (Exception inner = ex; inner != null; inner = inner.InnerException)
+                    messages.Add(inner.Message);
+                failures.Add($"{conv.ConvName} (export {conv.Export.UIndex}): {string.Join(" -> ", messages)}");
             }
 
-            foreach (var conv in Conversations.Where(conv => conv.IsFirstParsed == false)) //Get Speakers entry and replies plus convo data first
+            if (SelectedConv != null && SelectedConv.IsFirstParsed == false) //Get Active setup pronto.
             {
-                conv.ParseStartingList();
-                conv.ParseSpeakers();
-                conv.ParseEntryList(TLKLookup);
-                conv.ParseReplyList(TLKLookup);
-                conv.ParseScripts();
-                conv.ParseNSFFX();
-                conv.ParseSequence();
-                conv.ParseWwiseBank();
-                conv.ParseStageDirections(TLKLookup);
-                conv.IsFirstParsed = true;
+                try
+                {
+                    SelectedConv.ParseStartingList();
+                    SelectedConv.ParseSpeakers();
+                    GenerateSpeakerList();
+                    SelectedConv.ParseEntryList(TLKLookup);
+                    SelectedConv.ParseReplyList(TLKLookup);
+                    SelectedConv.ParseScripts();
+                    SelectedConv.ParseNSFFX();
+                    SelectedConv.ParseSequence();
+                    SelectedConv.ParseWwiseBank();
+                    SelectedConv.ParseStageDirections(TLKLookup);
 
-                if (!conv.IsParsed)
-                    BackQueue.Add(conv);
+                    SelectedConv.IsFirstParsed = true;
+                    SelectedConv.DetailedParse();
+                }
+                catch (Exception ex)
+                {
+                    RecordFailure(SelectedConv, ex);
+                }
+            }
+
+            foreach (var conv in Conversations.Where(conv => conv.IsFirstParsed == false).ToList()) //Get Speakers entry and replies plus convo data first
+            {
+                try
+                {
+                    conv.ParseStartingList();
+                    conv.ParseSpeakers();
+                    conv.ParseEntryList(TLKLookup);
+                    conv.ParseReplyList(TLKLookup);
+                    conv.ParseScripts();
+                    conv.ParseNSFFX();
+                    conv.ParseSequence();
+                    conv.ParseWwiseBank();
+                    conv.ParseStageDirections(TLKLookup);
+                    conv.IsFirstParsed = true;
+
+                    if (!conv.IsParsed)
+                        BackQueue.Add(conv);
+                }
+                catch (Exception ex)
+                {
+                    RecordFailure(conv, ex);
+                }
             }
 #if DEBUG
             Debug.WriteLine("FirstParse Done");
 #endif
             BackQueue.CompleteAdding();
+
+            if (failures.Count > 0)
+            {
+                MessageBox.Show(this,
+                    $"{failures.Count} conversation(s) in this file couldn't be read and were skipped:\n\n{string.Join("\n\n", failures)}",
+                    "Dialogue Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         private void BackParse(object sender, DoWorkEventArgs e)
         {
@@ -733,7 +765,16 @@ namespace LegendaryExplorer.DialogueEditor
             //Do minor stuff
             foreach (var conv in BackQueue.GetConsumingEnumerable(CancellationToken.None))
             {
-                conv.DetailedParse();
+                try
+                {
+                    conv.DetailedParse();
+                }
+                catch (Exception ex)
+                {
+                    // Background detail (interp data, audio): report it, keep going with the others
+                    Dispatcher.InvokeAsync(() => MessageBox.Show(this, $"Couldn't fully read {conv.ConvName} (export {conv.Export.UIndex}):\n{ex.Message}",
+                        "Dialogue Editor", MessageBoxButton.OK, MessageBoxImage.Warning));
+                }
             }
         }
         private void BackParser_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
@@ -3012,6 +3053,16 @@ namespace LegendaryExplorer.DialogueEditor
                 }
             }
         }
+        private void BuildConversationsFromWiki_Click(object sender, RoutedEventArgs e)
+        {
+            DialogueEditorExperiments.DialogueEditorExperimentsWiki.BuildConversationsFromWiki(this);
+        }
+
+        private void PreviewWikiConversation_Click(object sender, RoutedEventArgs e)
+        {
+            DialogueEditorExperiments.DialogueEditorExperimentsWiki.PreviewWikiConversation(this);
+        }
+
         private void ContextMenu_Closed(object sender, RoutedEventArgs e)
         {
             graphEditor.AllowDragging();

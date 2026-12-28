@@ -91,6 +91,18 @@
                 <MenuItem Header="Paste" Command="{Binding Data.PasteActorCommand, Source={StaticResource bindingProxy}}" IsEnabled="{Binding Data.CanPaste, Source={StaticResource bindingProxy}, Converter={StaticResource BoolEnabledConverter}}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ContextMenu}}" InputGestureText="Ctrl+V" ToolTip="{Binding Data.PasteRefusal, Source={StaticResource bindingProxy}}" ToolTipService.ShowOnDisabled="True"/>
                 <MenuItem Header="{Binding Data.MenuUpgradeHeader, Source={StaticResource bindingProxy}}" Command="{Binding Data.UpgradeActorCommand, Source={StaticResource bindingProxy}}" CommandParameter="{Binding}" IsEnabled="{Binding Data.MenuCanUpgrade, Source={StaticResource bindingProxy}, Converter={StaticResource BoolEnabledConverter}}" Visibility="{Binding Data.MenuShowUpgrade, Source={StaticResource bindingProxy}, Converter={StaticResource BoolToVisibilityConverter}}" ToolTip="{Binding Data.MenuUpgradeRefusal, Source={StaticResource bindingProxy}}" ToolTipService.ShowOnDisabled="True"/>
                 <MenuItem Header="{Binding Data.MenuBakeSelectedHeader, Source={StaticResource bindingProxy}}" Command="{Binding Data.BakeSelectedActorsCommand, Source={StaticResource bindingProxy}}" CommandParameter="{Binding}" IsEnabled="{Binding Data.MenuCanBakeSelected, Source={StaticResource bindingProxy}, Converter={StaticResource BoolEnabledConverter}}" Visibility="{Binding Data.CanEditScene, Source={StaticResource bindingProxy}, Converter={StaticResource BoolToVisibilityConverter}}" ToolTip="{Binding Data.MenuBakeSelectedRefusal, Source={StaticResource bindingProxy}}" ToolTipService.ShowOnDisabled="True"/>
+                <Separator/>
+                <MenuItem Header="Snap to Floor" Command="{Binding Data.SnapToFloorCommand, Source={StaticResource bindingProxy}}" InputGestureText="End" ToolTip="Move straight up or down to rest on the floor below"/>
+                <MenuItem Header="Align to Floor" Command="{Binding Data.AlignToFloorCommand, Source={StaticResource bindingProxy}}" InputGestureText="Shift+End" ToolTip="Rest on the floor below and tilt to match its slope. Keeps yaw, but resets pitch and roll"/>
+                <MenuItem Header="Select All With">
+                    <MenuItem Header="Same Mesh" Command="{Binding Data.SelectSameMeshCommand, Source={StaticResource bindingProxy}}"/>
+                    <MenuItem Header="Same Material" Command="{Binding Data.SelectSameMaterialCommand, Source={StaticResource bindingProxy}}"/>
+                    <MenuItem Header="Same Class" Command="{Binding Data.SelectSameClassCommand, Source={StaticResource bindingProxy}}"/>
+                </MenuItem>
+                <MenuItem Header="Hide Selected" Command="{Binding Data.HideSelectedCommand, Source={StaticResource bindingProxy}}" InputGestureText="H"/>
+                <MenuItem Header="Hide Unselected" Command="{Binding Data.HideUnselectedCommand, Source={StaticResource bindingProxy}}" InputGestureText="Shift+H"/>
+                <MenuItem Header="Unhide All" Command="{Binding Data.UnhideAllCommand, Source={StaticResource bindingProxy}}" InputGestureText="Ctrl+H"/>
+                <Separator/>
                 <MenuItem Header="Focus Camera" Command="{Binding Data.FocusSelectedCommand, Source={StaticResource bindingProxy}}" InputGestureText="F"/>
                 <MenuItem Header="Open Terrain Editor" Command="{Binding Data.OpenTerrainEditorForCommand, Source={StaticResource bindingProxy}}" CommandParameter="{Binding}" Visibility="{Binding Data.MenuShowTerrainEditor, Source={StaticResource bindingProxy}, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 <MenuItem Header="Open in Package Editor" Visibility="{Binding Data.CanEditScene, Source={StaticResource bindingProxy}, Converter={StaticResource BoolToVisibilityConverter}}" Command="{Binding Data.OpenInPackageEditorCommand, Source={StaticResource bindingProxy}}" ToolTip="{Binding Data.MenuPackageEditorRefusal, Source={StaticResource bindingProxy}}" ToolTipService.ShowOnDisabled="True"/>
@@ -128,12 +140,30 @@
                     <MenuItem Header="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo, Converter={StaticResource BoolEnabledConverter}}" InputGestureText="Ctrl+Z"/>
                     <MenuItem Header="Redo" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo, Converter={StaticResource BoolEnabledConverter}}" InputGestureText="Ctrl+Y"/>
                     <Separator/>
+                    <MenuItem Header="Select All With Same Mesh" Command="{Binding SelectSameMeshCommand}"/>
+                    <MenuItem Header="Select All With Same Material" Command="{Binding SelectSameMaterialCommand}"/>
+                    <MenuItem Header="Select All With Same Class" Command="{Binding SelectSameClassCommand}"/>
+                    <MenuItem Header="Invert Selection" Command="{Binding InvertSelectionCommand}" InputGestureText="Ctrl+I"/>
+                    <Separator/>
+                    <MenuItem Header="Snap to Floor" Command="{Binding SnapToFloorCommand}" InputGestureText="End"/>
+                    <MenuItem Header="Align to Floor" Command="{Binding AlignToFloorCommand}" InputGestureText="Shift+End"/>
+                    <Separator/>
                     <MenuItem Header="Commit Changes" Command="{Binding CommitChangesCommand}" IsEnabled="{Binding IsDirty, Converter={StaticResource BoolEnabledConverter}}"/>
                     <MenuItem Header="Reset Uncommitted Changes..." Click="ResetUncommittedChanges_Click" IsEnabled="{Binding IsDirty}"/>
                 </MenuItem>
                 <MenuItem Header="_View">
                     <MenuItem Header="Focus Selected Actor" Command="{Binding FocusSelectedCommand}" InputGestureText="F"/>
-                    <MenuItem Header="Top Down" IsCheckable="True" IsChecked="{Binding IsOrthographicView}" InputGestureText="Numpad 5"/>
+                    <MenuItem Header="Top Down" IsCheckable="True" IsChecked="{Binding IsTopDownView}" InputGestureText="Numpad 5"/>
+                    <MenuItem Header="Front" IsCheckable="True" IsChecked="{Binding IsFrontView}" InputGestureText="Numpad 1"/>
+                    <MenuItem Header="Side" IsCheckable="True" IsChecked="{Binding IsSideView}" InputGestureText="Numpad 3"/>
+                    <MenuItem Header="Wireframe" IsCheckable="True" IsChecked="{Binding ShowWireframe}"/>
+                    <!--filled when it opens; the item makes it a submenu until then-->
+                    <MenuItem Header="Camera Bookmarks" SubmenuOpened="BookmarksMenu_SubmenuOpened"><MenuItem Header="Bookmarks"/></MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Hide Selected" Command="{Binding HideSelectedCommand}" InputGestureText="H"/>
+                    <MenuItem Header="Hide Unselected" Command="{Binding HideUnselectedCommand}" InputGestureText="Shift+H"/>
+                    <MenuItem Header="Unhide All" Command="{Binding UnhideAllCommand}" InputGestureText="Ctrl+H"/>
+                    <Separator/>
                     <MenuItem Header="Local Coordinates" IsCheckable="True" IsChecked="{Binding UseLocalCoordsForWidget}" InputGestureText="L"/>
                     <Separator/>
                     <MenuItem Header="Open Selected Actor in Package Editor" Command="{Binding OpenInPackageEditorCommand}"/>
@@ -337,14 +367,17 @@
                                             <MenuItem x:Name="LightMapsMenuItem" Header="Lightmaps" IsCheckable="True" IsChecked="{Binding UseLightMaps}" IsEnabled="{Binding IsLevelLighting}" StaysOpenOnClick="True" ToolTip="Include baked texture and vertex lighting. Turn off Runtime lighting to view lightmaps alone."/>
                                         </MenuItem>
                                     </Menu>
-                                    <ToggleButton Content="Top Down" IsChecked="{Binding IsOrthographicView}" Padding="7,4" ToolTip="Toggle top-down orthographic view (Numpad 5)"/>
+                                    <ToggleButton Content="Top Down" IsChecked="{Binding IsTopDownView}" Padding="7,4" ToolTip="Toggle top-down orthographic view (Numpad 5)"/>
+                                    <ToggleButton Content="Front" IsChecked="{Binding IsFrontView}" Padding="7,4" ToolTip="Toggle front orthographic view, looking along -Y (Numpad 1)"/>
+                                    <ToggleButton Content="Side" IsChecked="{Binding IsSideView}" Padding="7,4" ToolTip="Toggle side orthographic view, looking along +X (Numpad 3)"/>
                                     <StackPanel Orientation="Horizontal" Margin="6,0,0,0" Visibility="{Binding IsOrthographicView, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                ToolTip="Hide everything above this height, to see beneath a level's ceilings. Starts at the camera's height when Top Down is turned on.">
-                                        <TextBlock Text="Clip height" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                ToolTip="Hide everything nearer than this: above it in Top Down, to see beneath a level's ceilings, or in front of it in Front and Side. Starts where the camera is when the view is turned on.">
+                                        <TextBlock Text="{Binding ClipLabel}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <xctk:SingleUpDown Width="90" Value="{Binding TopDownClipHeight}" Increment="100" FormatString="F0" VerticalAlignment="Center" AutomationProperties.Name="Top-down clip height"/>
                                     </StackPanel>
                                     <Menu Background="Transparent">
                                         <MenuItem Header="Show ▾" Padding="7,4">
+                                            <MenuItem Header="Wireframe" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding ShowWireframe}"/>
                                             <MenuItem Header="Collision" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding ShowCollision}"/>
                                             <MenuItem Header="Hidden Actors" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding ShowHidden}"/>
                                             <MenuItem Header="Selection Outline" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding ShowSelectionOutline}" ToolTip="Outline the selected actor, as well as tinting it"/>

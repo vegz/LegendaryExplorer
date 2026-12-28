@@ -40,6 +40,8 @@
             <MenuItem Header="Create Connection to existing SplineActor" Click="CreateSplineConnection_Click" Visibility="{Binding SplineNodeSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
             <MenuItem Header="Break Connection" Click="BreakSplineConnectionClick" ToolTip="Breaks connection to another SplineActor" 
                       Visibility="{Binding SplineNodeSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+            <MenuItem Header="Draw path from here: Ctrl + click the map" IsEnabled="False"/>
+            <MenuItem Header="Add enemy here..." Click="AddEnemy_Clicked" ToolTip="Places enemies at this path node, or adds an actor factory that spawns them there"/>
             <MenuItem Header="Clone node" Click="CloneNode_Clicked" ToolTip="Create a new node as a duplicate of this one" />
             <MenuItem Header="Multi clone node" Click="MultiCloneNode_Clicked" ToolTip="Create multiple clones of this node" />
             <MenuItem Header="Remove from level" Command="{Binding RemoveFromLevelCommand}" ToolTip="Removes this object from the level"/>

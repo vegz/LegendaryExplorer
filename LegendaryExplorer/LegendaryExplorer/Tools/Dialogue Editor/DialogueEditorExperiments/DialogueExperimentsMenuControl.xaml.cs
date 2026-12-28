@@ -48,6 +48,12 @@ namespace LegendaryExplorer.Tools.Dialogue_Editor.DialogueEditorExperiments
             return null;
         }
 
+        // EXPERIMENTS: WIKI CONVERSATION IMPORT------------------------------------------
+        private void PreviewWikiConversation_Click(object sender, RoutedEventArgs e)
+        {
+            DialogueEditorExperimentsWiki.PreviewWikiConversation(GetDEWindow());
+        }
+
         // EXPERIMENTS: MGAMERZ-----------------------------------------------------------
         #region Mgamerz's experiments
         private void AddSharedFXASpeakerToAll_Click(object sender, RoutedEventArgs e)
@@ -60,6 +66,19 @@ namespace LegendaryExplorer.Tools.Dialogue_Editor.DialogueEditorExperiments
             DialogueEditorExperimentsM.ExtractAllAudioFromSpeakerByTag(GetDEWindow());
         }
 
+        #endregion
+
+        // EXPERIMENTS: FACEFX------------------------------------------------------------
+        #region FaceFX
+        private void GenerateFaceFXSetForSpeaker_Click(object sender, RoutedEventArgs e)
+        {
+            DialogueEditorExperimentsFaceFX.GenerateFaceFXSetForSpeaker(GetDEWindow());
+        }
+
+        private void GenerateFaceFXSetsForConversation_Click(object sender, RoutedEventArgs e)
+        {
+            DialogueEditorExperimentsFaceFX.GenerateFaceFXSetsForConversation(GetDEWindow());
+        }
         #endregion
 
         // EXPERIMENTS: EXKYWOR------------------------------------------------------------

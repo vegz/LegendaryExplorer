@@ -151,12 +151,15 @@ public static class LightmapTextureWriter
     const int PackageStoredMips = 6;
 
     /// <param name="levels">Encoded data per level, top first: DXT1 or BC7 blocks, or BGRA bytes (<see cref="Encode"/>).</param>
-    /// <param name="sizeX">Top level size; lower levels are max(1, size >> i), as UE3 records them.</param>
+    /// <param name="sizeX">Top level size; lower levels are max(1, size >> i), as UE3 records them, or at least 4 in LE1.</param>
     /// <param name="srgb">Serialized SRGB: false for LightMapVector_Dir; null leaves the property absent (default TRUE).</param>
     public static void Write(ExportEntry export, string pixelFormat, int sizeX, int sizeY, List<byte[]> levels, TfcWriter tfc, bool? srgb)
     {
         var texture = new Texture2D(export);
         var mips = new List<Texture2DMipInfo>();
+        // LE1 records block-compressed mips as at least 4x4. The first package-stored mip can be the top of the texture the game
+        // creates, and D3D11 can't create one at a size like 32x2 (the last six mips of a 2048x128 atlas), which crashes the game.
+        int minSize = export.Game == MEGame.LE1 && pixelFormat is ("PF_DXT1" or "PF_BC7") ? 4 : 1;
         for (int i = 0; i < levels.Count; i++)
         {
             bool packageStored = tfc == null || i >= levels.Count - PackageStoredMips;
@@ -164,8 +167,8 @@ public static class LightmapTextureWriter
             var mip = new Texture2DMipInfo
             {
                 Export = export,
-                width = Math.Max(1, sizeX >> i),
-                height = Math.Max(1, sizeY >> i),
+                width = Math.Max(minSize, sizeX >> i),
+                height = Math.Max(minSize, sizeY >> i),
                 uncompressedSize = data.Length,
                 TextureCacheName = packageStored ? null : tfc.Name,
             };

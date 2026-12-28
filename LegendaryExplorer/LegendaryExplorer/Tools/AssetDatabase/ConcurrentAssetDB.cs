@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using LegendaryExplorer.Tools.AssetDatabase.Filters;
@@ -47,6 +48,11 @@ namespace LegendaryExplorer.Tools.AssetDatabase
         /// Dictionary that stores generated lines
         /// </summary>
         public ConcurrentDictionary<string, ConvoLine> GeneratedLines = new();
+
+        /// <summary>
+        /// Remote events, keyed by lower-case event name
+        /// </summary>
+        public ConcurrentDictionary<string, RemoteEventRecord> GeneratedRemoteEvents = new();
         /// <summary>
         /// Dictionary that stores generated plot bool records
         /// </summary>
@@ -87,6 +93,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
             GeneratedGUI.Clear();
             GeneratedConvo.Clear();
             GeneratedLines.Clear();
+            GeneratedRemoteEvents.Clear();
             GeneratedBoolRecords.Clear();
             GeneratedIntRecords.Clear();
             GeneratedFloatRecords.Clear();
@@ -105,6 +112,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
                    $"Textures: {GeneratedText.Count}\n" +
                    $"GUI Elements: {GeneratedGUI.Count}\n" +
                    $"Lines: {GeneratedLines.Count}\n" +
+                   $"Remote Events: {GeneratedRemoteEvents.Count}\n" +
                    $"Plot Elements: {GeneratedBoolRecords.Count + GeneratedIntRecords.Count + GeneratedFloatRecords.Count + GeneratedConditionalRecords.Count + GeneratedTransitionRecords.Count}";
         }
 
@@ -164,6 +172,14 @@ namespace LegendaryExplorer.Tools.AssetDatabase
             pdb.GUIElements.AddRange(guisSorted);
 
             pdb.Lines.AddRange(GeneratedLines.Values.OrderBy(x => x.StrRef).ToList());
+
+            var remoteEventsSorted = GeneratedRemoteEvents.Values.OrderBy(x => x.EventName, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (RemoteEventRecord re in remoteEventsSorted)
+            {
+                re.IsModOnly = re.Usages.All(u => u.IsInMod);
+                re.Usages.Sort((a, b) => a.IsActivator != b.IsActivator ? a.IsActivator.CompareTo(b.IsActivator) : a.FileKey != b.FileKey ? a.FileKey.CompareTo(b.FileKey) : a.UIndex.CompareTo(b.UIndex));
+            }
+            pdb.RemoteEvents.AddRange(remoteEventsSorted);
 
             var boolsSorted = GeneratedBoolRecords.Values.OrderBy(x => x.ElementID).ToList();
             pdb.PlotUsages.Bools.AddRange(boolsSorted);

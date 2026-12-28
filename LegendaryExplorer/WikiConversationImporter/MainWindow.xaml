@@ -1,0 +1,71 @@
+﻿<Window x:Class="WikiConversationImporter.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LE1 Wiki Conversation Importer" Width="980" Height="820" MinWidth="700" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="3*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Margin="0,0,0,4" TextWrapping="Wrap"
+                   Text="Paste one or more Mass Effect Wiki page URLs (one per line), or the wiki markup of one or more sections (from a page's edit box). Lines from several pages that belong to the same conversation are put together." />
+        <TextBox Grid.Row="1" x:Name="MarkupBox" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                 FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Audio folder (optional)" VerticalAlignment="Center" Margin="0,2,8,2"
+                       ToolTip="The folder with the banks' .icb and .isb files. Leave empty for silent conversations." />
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="AudioFolderBox" Margin="0,2" />
+            <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Width="80" Margin="6,2,0,2" Click="BrowseAudio_Click" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Output package" VerticalAlignment="Center" Margin="0,2,8,2" />
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="OutputBox" Margin="0,2" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Browse..." Width="80" Margin="6,2,0,2" Click="BrowseOutput_Click" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Legendary Edition folder" VerticalAlignment="Center" Margin="0,2,8,2"
+                       ToolTip="The folder that has Game\ME1 in it. Needed for Node_Data_Sequence." />
+            <TextBox Grid.Row="2" Grid.Column="1" x:Name="GameFolderBox" Margin="0,2" />
+            <Button Grid.Row="2" Grid.Column="2" Content="Browse..." Width="80" Margin="6,2,0,2" Click="BrowseGame_Click" />
+
+            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,6,0,0">
+                <CheckBox x:Name="KismetCheck" Content="Build Node_Data_Sequence" IsChecked="True" VerticalAlignment="Center" Margin="0,0,20,0"
+                          ToolTip="ConvNode -> Interp -> EndCurrentConvNode for every line, as long as the line's sound" />
+                <TextBlock Text="First m_nResRefID" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="ResRefBox" Width="80" Text="9000" Margin="0,0,20,0" />
+                <TextBlock Text="First paraphrase string ID" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="ParaphraseBox" Width="90" Text="9000000" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,6">
+            <Button x:Name="PreviewButton" Content="Preview" Width="100" Margin="0,0,8,0" Click="Preview_Click" />
+            <Button x:Name="BuildButton" Content="Build" Width="100" FontWeight="Bold" Click="Build_Click" />
+        </StackPanel>
+
+        <TextBox Grid.Row="4" x:Name="LogBox" IsReadOnly="True" FontFamily="Consolas" TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+        <DockPanel Grid.Row="5" Margin="0,6,0,0">
+            <ProgressBar x:Name="BusyBar" DockPanel.Dock="Left" Width="160" Height="14" Margin="0,0,10,0"
+                         IsIndeterminate="True" Visibility="Collapsed" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+    </Grid>
+</Window>

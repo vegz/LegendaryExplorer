@@ -35,6 +35,11 @@ namespace LegendaryExplorer.Startup
         private static Queue<string[]> Arguments;
 
         /// <summary>
+        /// Set by the standalone Dialogue Editor app (DialogueEditor.exe) before it starts: show only the Dialogue Editor.
+        /// </summary>
+        public static bool DialogueEditorOnlyApp { get; set; }
+
+        /// <summary>
         /// Invoked during the splash screen sequence for the application
         /// </summary>
         public static void Startup(App app)
@@ -119,6 +124,22 @@ namespace LegendaryExplorer.Startup
                 CustomFilesManagerWindow.InstallCustomStartupFiles();
             }).ContinueWithOnUIThread(x =>
             {
+                // "--dialogue-editor": just the Dialogue Editor, no main window; closing it closes the app
+                if (IsDialogueEditorOnly(Environment.GetCommandLineArgs(), out string dialogueFile))
+                {
+                    DPIAwareSplashScreen.DestroySplashScreen();
+                    var dialogueEditor = new DialogueEditor.DialogueEditorWindow();
+                    app.MainWindow = dialogueEditor;
+                    app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                    dialogueEditor.Show();
+                    dialogueEditor.Activate();
+                    if (dialogueFile != null)
+                        dialogueEditor.LoadFile(dialogueFile);
+                    IsLoaded = true;
+                    Arguments.Clear();
+                    return;
+                }
+
                 var mainWindow = new LEXMainWindow();
                 app.MainWindow = mainWindow;
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -196,6 +217,19 @@ namespace LegendaryExplorer.Startup
         /// <param name="args"></param>
         public static void HandleDuplicateInstanceArgs(string[] args)
         {
+            if (IsLoaded && IsDialogueEditorOnly(args, out string dialogueFile))
+            {
+                // Already running (full LEX or another Dialogue Editor): open another Dialogue Editor window in it
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var dialogueEditor = new DialogueEditor.DialogueEditorWindow();
+                    dialogueEditor.Show();
+                    dialogueEditor.Activate();
+                    if (dialogueFile != null)
+                        dialogueEditor.LoadFile(dialogueFile);
+                });
+                return;
+            }
             if (IsLoaded)
             {
                 if (args.Length is 0)
@@ -214,6 +248,23 @@ namespace LegendaryExplorer.Startup
             {
                 Arguments.Enqueue(args);
             }
+        }
+
+        /// <summary>
+        /// True if the app was started to show only the Dialogue Editor ("--dialogue-editor"), with the package
+        /// passed along with it (e.g. dropped on the "Dialogue Editor" launcher), if any.
+        /// </summary>
+        private static bool IsDialogueEditorOnly(string[] args, out string file)
+        {
+            file = null;
+            if (!DialogueEditorOnlyApp && (args == null || !args.Any(a => string.Equals(a, "--dialogue-editor", StringComparison.OrdinalIgnoreCase))))
+                return false;
+            args ??= Array.Empty<string>();
+            file = args.FirstOrDefault(a => !a.StartsWith("-")
+                && (a.EndsWith(".pcc", StringComparison.OrdinalIgnoreCase) || a.EndsWith(".sfm", StringComparison.OrdinalIgnoreCase)
+                    || a.EndsWith(".upk", StringComparison.OrdinalIgnoreCase) || a.EndsWith(".u", StringComparison.OrdinalIgnoreCase))
+                && File.Exists(a));
+            return true;
         }
     }
 }

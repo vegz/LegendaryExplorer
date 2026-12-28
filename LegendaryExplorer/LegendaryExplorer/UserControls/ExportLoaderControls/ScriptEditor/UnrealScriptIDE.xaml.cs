@@ -24,6 +24,8 @@ using LegendaryExplorerCore.Gammtek.Extensions;
 using LegendaryExplorerCore.Helpers;
 using LegendaryExplorerCore.Misc;
 using LegendaryExplorerCore.Packages;
+using LegendaryExplorerCore.PlotDatabase;
+using LegendaryExplorerCore.PlotDatabase.PlotElements;
 using LegendaryExplorerCore.UnrealScript;
 using LegendaryExplorerCore.UnrealScript.Analysis.Visitors;
 using LegendaryExplorerCore.UnrealScript.Compiling.Errors;
@@ -918,7 +920,16 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls.ScriptEditor
                 }
                 ScriptToken currentToken = tokensSpan[currentTokenIdx];
 
-                if (currentToken.Type is TokenType.StringRefLiteral)
+                // Ctrl + hover over the id in a plot call, e.g. gv.GetBool(3656), shows the plot element's name
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
+                    && currentToken.Type is TokenType.IntegerNumber
+                    && int.TryParse(currentToken.Value, out int plotId)
+                    && TryGetPlotCallType(tokensSpan, currentTokenIdx, out PlotElementType plotType))
+                {
+                    SetStringTooltip(GetPlotElementDescription(plotId, plotType));
+                    e.Handled = true;
+                }
+                else if (currentToken.Type is TokenType.StringRefLiteral)
                 {
                     //Value does not include the $ for some reason? 
                     if (int.TryParse(currentToken.Value, out int strRef))
@@ -962,6 +973,81 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls.ScriptEditor
                 _hoverToolTip.Background = SyntaxInfo.BackgroundBrush;
                 _hoverToolTip.PlacementTarget = this; // required for property inheritance
                 _hoverToolTip.IsOpen = true;
+            }
+        }
+
+        /// <summary>
+        /// Determines whether the integer token at <paramref name="intTokenIdx"/> is the first argument of a
+        /// plot variable call (GetBool/SetBool/GetInt/SetInt/GetFloat/SetFloat), and if so which kind.
+        /// </summary>
+        private static bool TryGetPlotCallType(ReadOnlySpan<ScriptToken> tokens, int intTokenIdx, out PlotElementType plotType)
+        {
+            plotType = PlotElementType.None;
+
+            int idx = PreviousSignificantToken(tokens, intTokenIdx);
+            if (idx < 0 || tokens[idx].Type is not TokenType.LeftParenth)
+                return false;
+
+            idx = PreviousSignificantToken(tokens, idx);
+            if (idx < 0 || tokens[idx].Type is not TokenType.Word)
+                return false;
+
+            plotType = tokens[idx].Value.ToLowerInvariant() switch
+            {
+                "getbool" or "setbool" => PlotElementType.State,
+                "getint" or "setint" => PlotElementType.Integer,
+                "getfloat" or "setfloat" => PlotElementType.Float,
+                _ => PlotElementType.None
+            };
+            return plotType is not PlotElementType.None;
+
+            static int PreviousSignificantToken(ReadOnlySpan<ScriptToken> tokens, int idx)
+            {
+                for (idx--; idx >= 0; idx--)
+                {
+                    if (tokens[idx].Type is not (TokenType.WhiteSpace or TokenType.NewLine or TokenType.SingleLineComment))
+                        return idx;
+                }
+                return -1;
+            }
+        }
+
+        private string GetPlotElementDescription(int plotId, PlotElementType plotType)
+        {
+            string typeName = plotType switch
+            {
+                PlotElementType.Integer => "Int",
+                PlotElementType.Float => "Float",
+                _ => "Bool"
+            };
+
+            if (Pcc is null)
+            {
+                return $"Plot {typeName} {plotId}";
+            }
+
+            MEGame game = Pcc.Game;
+            if (!(game.IsGame1() || game.IsGame2() || game.IsGame3()))
+            {
+                return $"Plot {typeName} {plotId}: no plot database for {game}";
+            }
+
+            try
+            {
+                PlotElement element = plotType switch
+                {
+                    PlotElementType.Integer => PlotDatabases.FindPlotIntByID(plotId, game),
+                    PlotElementType.Float => PlotDatabases.FindPlotFloatByID(plotId, game),
+                    _ => PlotDatabases.FindPlotBoolByID(plotId, game)
+                };
+
+                return element is null
+                    ? $"Plot {typeName} {plotId}: not found in the plot database"
+                    : $"Plot {typeName} {plotId}: {element.Path}";
+            }
+            catch (Exception ex)
+            {
+                return $"Plot {typeName} {plotId}: error reading plot database ({ex.Message})";
             }
         }
 

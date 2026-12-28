@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -71,10 +72,15 @@ namespace LegendaryExplorerCore.Unreal.BinaryConverters
                 else
                 {
                     var animsetData = Export.GetProperty<ObjectProperty>("m_pBioAnimSetData");
-                    //In ME2, BioAnimSetData can sometimes be in a different package. 
                     Bones = animsetData != null && Export.FileRef.IsUExport(animsetData.Value)
                         ? Export.FileRef.GetUExport(animsetData.Value)?.GetProperty<ArrayProperty<NameProperty>>("TrackBoneNames")?.Select(np => np.Value.Instanced).ToList()
                         : null;
+                    //BioAnimSetData is often in a different package (shared animation sets, such as the HMM ones): its track bone names come
+                    //from there. Without them every track is "???" and matches no bone
+                    if (Bones == null && animsetData != null && Export.FileRef.GetEntry(animsetData.Value) is ImportEntry animsetDataImport)
+                    {
+                        Bones = GetImportedTrackBoneNames(animsetDataImport);
+                    }
                 }
 
                 Bones ??= Enumerable.Repeat("???", TrackOffsets.Length / 4).ToList();
@@ -84,6 +90,31 @@ namespace LegendaryExplorerCore.Unreal.BinaryConverters
             }
 
             sc.Serialize(ref CompressedAnimationData);
+        }
+
+        // Track bone names of BioAnimSetData imports, by game and path, so each isn't looked up in its package again
+        private static readonly ConcurrentDictionary<string, List<string>> ImportedTrackBoneNames = new();
+
+        private static List<string> GetImportedTrackBoneNames(ImportEntry animSetDataImport)
+        {
+            string key = $"{animSetDataImport.Game}:{animSetDataImport.InstancedFullPath}";
+            if (ImportedTrackBoneNames.TryGetValue(key, out var cached))
+            {
+                return cached?.ToList();
+            }
+            List<string> names = null;
+            try
+            {
+                using var cache = new PackageCache();
+                names = EntryImporter.ResolveImport(animSetDataImport, cache)?
+                    .GetProperty<ArrayProperty<NameProperty>>("TrackBoneNames")?.Select(np => np.Value.Instanced).ToList();
+            }
+            catch (Exception)
+            {
+                // (its package can't be found or read: the tracks stay unnamed)
+            }
+            ImportedTrackBoneNames[key] = names;
+            return names?.ToList();
         }
 
         public static AnimSequence Create()

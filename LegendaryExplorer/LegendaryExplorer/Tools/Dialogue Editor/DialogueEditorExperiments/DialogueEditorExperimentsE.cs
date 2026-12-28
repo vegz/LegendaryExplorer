@@ -747,70 +747,8 @@ namespace LegendaryExplorer.DialogueEditor.DialogueEditorExperiments
         /// <returns>List of created exports.</returns>
         private static List<ExportEntry> CreateDialogueNodeSequence(IMEPackage pcc, int nodeID, int convResRefID, int strRefID, string line)
         {
-            List<ExportEntry> exports = new();
-
-            // Create ConvNode
-            ExportEntry convNode = SequenceObjectCreator.CreateSequenceObject(pcc, "BioSeqEvt_ConvNode");
-            PropertyCollection convNodeProps = SequenceObjectCreator.GetSequenceObjectDefaults(pcc, "BioSeqEvt_ConvNode", pcc.Game);
-            convNodeProps.AddOrReplaceProp(new IntProperty(nodeID, "m_nNodeID"));
-            convNodeProps.AddOrReplaceProp(new IntProperty(convResRefID, "m_nConvResRefID"));
-            convNode.WriteProperties(convNodeProps);
-            exports.Add(convNode);
-
-            // Create Interp
-            ExportEntry interp = SequenceObjectCreator.CreateSequenceObject(pcc, "SeqAct_Interp");
-            PropertyCollection interpProps = SequenceObjectCreator.GetSequenceObjectDefaults(pcc, "SeqAct_Interp", pcc.Game);
-            interpProps.AddOrReplaceProp(new ArrayProperty<StrProperty>("m_aObjComment")
-            {
-                new StrProperty(line == "No Data" ? "" : line.Length <= 32 ? line : $"{line.AsSpan(0, 29)}...")
-            });
-            interpProps.AddOrReplaceProp(new BoolProperty(true, "bRewindOnPlay"));
-            // Add Conversation variable link
-            ArrayProperty<StructProperty> variableLinks = interpProps.GetProp<ArrayProperty<StructProperty>>("VariableLinks");
-            PropertyCollection props = GlobalUnrealObjectInfo.getDefaultStructValue(pcc.Game, "SeqVarLink", true, pcc);
-            props.AddOrReplaceProp(new StrProperty("Conversation", "LinkDesc"));
-            int index = pcc.FindImport("Engine.SeqVar_Object").UIndex;
-            props.AddOrReplaceProp(new ObjectProperty(index, "ExpectedType"));
-            props.AddOrReplaceProp(new IntProperty(1, "MinVars"));
-            props.AddOrReplaceProp(new IntProperty(255, "MaxVars"));
-            variableLinks.Add(new StructProperty("SeqVarLink", props));
-            interpProps.AddOrReplaceProp(variableLinks);
-            interp.WriteProperties(interpProps);
-            exports.Add(interp);
-
-            // Create EndCurrentConvNode
-            ExportEntry endNode = SequenceObjectCreator.CreateSequenceObject(pcc, "BioSeqAct_EndCurrentConvNode");
-            PropertyCollection endNodeProps = SequenceObjectCreator.GetSequenceObjectDefaults(pcc, "BioSeqAct_EndCurrentConvNode", pcc.Game);
-            endNode.WriteProperties(endNodeProps);
-            exports.Add(endNode);
-
-            // Create InterpData
-            ExportEntry interpData = SequenceObjectCreator.CreateSequenceObject(pcc, "InterpData");
-            PropertyCollection interpDataProps = SequenceObjectCreator.GetSequenceObjectDefaults(pcc, "InterpData", pcc.Game);
-            interpDataProps.AddOrReplaceProp(new FloatProperty(3, "InterpLength"));
-            interpData.WriteProperties(interpDataProps);
-            // Add Conversation group and VOElements track with its StrRefID
-            ExportEntry conversationGroup = MatineeHelper.AddNewGroupToInterpData(interpData, "Conversation");
-            ExportEntry VOElements = MatineeHelper.AddNewTrackToGroup(conversationGroup, "BioEvtSysTrackVOElements");
-            VOElements.WriteProperty(new IntProperty(strRefID, "m_nStrRefID"));
-            VOElements.WriteProperty(new ArrayProperty<StructProperty>("m_aTrackKeys")
-            {
-                new StructProperty("BioTrackKey", new PropertyCollection()
-                {
-                    new NameProperty("None", "KeyName"),
-                    new FloatProperty(0, "fTime")
-                }, "BioTrackKey")
-            });
-
-            exports.Add(interpData);
-
-            // Connect elements
-            KismetHelper.CreateOutputLink(convNode, "Started", interp, 0);
-            KismetHelper.CreateOutputLink(interp, "Completed", endNode, 0);
-            KismetHelper.CreateOutputLink(interp, "Reversed", endNode, 0);
-            KismetHelper.CreateVariableLink(interp, "Data", interpData);
-
-            return exports;
+            // Shared with the wiki conversation builder
+            return ConversationNodeSequence.CreateNodeObjects(pcc, nodeID, convResRefID, strRefID, line);
         }
 
         /// <summary>
@@ -1414,6 +1352,7 @@ namespace LegendaryExplorer.DialogueEditor.DialogueEditorExperiments
                 ?? new ArrayProperty<ObjectProperty>("ReferencedSoundCues");
 
             referencedSoundCues.Add(new ObjectProperty(soundCue.UIndex)); // ASSUMES: If the line wasn't in the binary, it also doesn't referenced the SoundCue
+            props.AddOrReplaceProp(referencedSoundCues); // Sets without any lines don't have the property yet
             faceFXAnimSet.WritePropertiesAndBinary(props, faceFX);
         }
 

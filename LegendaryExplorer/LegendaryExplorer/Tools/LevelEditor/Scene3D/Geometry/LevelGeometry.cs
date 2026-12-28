@@ -129,7 +129,8 @@ public sealed class LevelGeometry
     /// the meshes that block traces to that light (<see cref="MeshStaticLighting.BlocksVisibilityTraceTo"/>), except <paramref name="ignoredActor"/>'s.
     /// With no light, every mesh blocks it
     /// </summary>
-    public bool IsSegmentBlocked(Vector3 start, Vector3 end, SceneLight light, ExportEntry ignoredActor)
+    /// <param name="ignoredMeshes">Meshes that don't block it, if any: one actor's, say, which may be some of a collection's</param>
+    public bool IsSegmentBlocked(Vector3 start, Vector3 end, SceneLight light, ExportEntry ignoredActor, IReadOnlySet<MeshStaticLighting> ignoredMeshes = null)
     {
         if (start == end)
         {
@@ -147,6 +148,7 @@ public sealed class LevelGeometry
         return InstanceHierarchy.AnyHit(start, end, (index, _, _) =>
         {
             Instance instance = Instances[index];
+            if (ignoredMeshes is not null && ignoredMeshes.Contains(instance.Owner)) return false;
             if (ignoredActor is not null && instance.Owner.OwnerActor == ignoredActor || light is not null && !instance.Owner.BlocksVisibilityTraceTo(light))
             {
                 return false;
@@ -161,27 +163,28 @@ public sealed class LevelGeometry
     /// </summary>
     /// <param name="normal">The unit normal of the surface met there, facing back along the segment, as a line check gives it (UE3's FCheckResult::Normal);
     /// null if it can't be told (as when the segment starts inside the BSP's solid space)</param>
-    public float? FirstHit(Vector3 start, Vector3 end, out Vector3? normal)
+    /// <param name="ignoredMeshes">Meshes it passes through, if any</param>
+    public float? FirstHit(Vector3 start, Vector3 end, out Vector3? normal, IReadOnlySet<MeshStaticLighting> ignoredMeshes = null)
     {
         normal = null;
-        if (!IsSegmentBlocked(start, end, null, null)) return null;
+        if (!IsSegmentBlocked(start, end, null, null, ignoredMeshes)) return null;
         float clear = 0, blocked = 1;
         //to a float's precision: 2^-24 of the segment, a 64th of a unit along the longest placement ray (HALF_WORLD_MAX)
         for (int i = 0; i < 24; i++)
         {
             float middle = (clear + blocked) / 2;
-            if (IsSegmentBlocked(start, Vector3.Lerp(start, end, middle), null, null)) blocked = middle;
+            if (IsSegmentBlocked(start, Vector3.Lerp(start, end, middle), null, null, ignoredMeshes)) blocked = middle;
             else clear = middle;
         }
         // What's met is between the last clear point and the first blocked one, give or take the triangle test's tolerance: a tenth of a unit either side
         Vector3 direction = Vector3.Normalize(end - start);
-        normal = SurfaceNormal(Vector3.Lerp(start, end, clear) - direction * 0.1f, Vector3.Lerp(start, end, blocked) + direction * 0.1f, direction);
+        normal = SurfaceNormal(Vector3.Lerp(start, end, clear) - direction * 0.1f, Vector3.Lerp(start, end, blocked) + direction * 0.1f, direction, ignoredMeshes);
         return blocked;
     }
 
     // The unit normal of a surface the short segment from start to end crosses, facing back along it; null if none is found. The BSP's is taken first,
     // then the first mesh triangle found, not the nearest: a mesh within the segment's 0.2 units of a wall at an angle to it gives the wall's
-    private Vector3? SurfaceNormal(Vector3 start, Vector3 end, Vector3 direction)
+    private Vector3? SurfaceNormal(Vector3 start, Vector3 end, Vector3 direction, IReadOnlySet<MeshStaticLighting> ignoredMeshes)
     {
         foreach (Model model in LevelModels)
         {
@@ -192,6 +195,7 @@ public sealed class LevelGeometry
         InstanceHierarchy.AnyHit(start, end, (index, _, _) =>
         {
             Instance instance = Instances[index];
+            if (ignoredMeshes is not null && ignoredMeshes.Contains(instance.Owner)) return false;
             //a local normal's world direction is by the inverse transpose of the local-to-world transform
             found = instance.Mesh.HitNormal(Vector3.Transform(start, instance.WorldToLocal), Vector3.Transform(end, instance.WorldToLocal)) is { } local
                 ? Vector3.TransformNormal(local, Matrix4x4.Transpose(instance.WorldToLocal)) : null;

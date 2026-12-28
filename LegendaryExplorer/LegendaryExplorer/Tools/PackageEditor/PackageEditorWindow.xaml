@@ -389,7 +389,57 @@
                     </ListBox.ItemsPanel>
 
                 </controls:ListBoxScroll>
-                <TreeView x:Name="LeftSide_TreeView" Grid.Column="0" Grid.Row="1" FontFamily="Consolas" Visibility="Collapsed" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{Binding}" ItemsSource="{Binding AllTreeViewNodesX}" FocusManager.IsFocusScope="True" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
+                <DockPanel Grid.Column="0" Grid.Row="1">
+                <Border DockPanel.Dock="Top" Padding="4,3" BorderThickness="0,0,0,1" BorderBrush="Gray">
+                    <Border.Style>
+                        <Style TargetType="{x:Type Border}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding LevelFilter.HasLevel}" Value="True"/>
+                                        <Condition Binding="{Binding Visibility, ElementName=LeftSide_TreeView}" Value="Visible"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Left" Content="Hide paths" IsChecked="{Binding LevelFilter.HidePaths}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  ToolTip="Hides path nodes, cover and reach specs under PersistentLevel. They're still in the file."/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding LevelFilter.Summary, Mode=OneWay}" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="Gray"/>
+                        <Button Name="LevelFilterTypes_Button" DockPanel.Dock="Right" Content="{Binding LevelFilter.TypesText, Mode=OneWay}" Click="LevelFilterTypes_Click" Padding="7,0" Margin="4,0,0,0"
+                                ToolTip="Choose which kinds of actors are shown under PersistentLevel"/>
+                        <Popup Name="LevelFilterTypes_Popup" PlacementTarget="{Binding ElementName=LevelFilterTypes_Button}" Placement="Bottom" StaysOpen="False">
+                            <Border Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" BorderBrush="Gray" BorderThickness="1" Padding="6">
+                                <DockPanel MinWidth="220">
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Button Content="Show all" Click="LevelFilterShowAll_Click" Padding="7,1"/>
+                                        <Button Content="Hide all" Click="LevelFilterHideAll_Click" Padding="7,1" Margin="4,0,0,0"/>
+                                    </StackPanel>
+                                    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding LevelFilter.Types}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox IsChecked="{Binding IsShown}" Margin="0,2">
+                                                        <TextBlock>
+                                                            <Run Text="{Binding Name, Mode=OneTime}"/>
+                                                            <Run Text="{Binding Count, Mode=OneTime}" Foreground="Gray"/>
+                                                        </TextBlock>
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </Popup>
+                        <xctk:WatermarkTextBox Watermark="Filter by name, class or tag" Text="{Binding LevelFilter.Text, UpdateSourceTrigger=PropertyChanged, Delay=250}" VerticalContentAlignment="Center" MinWidth="60"
+                                               ToolTip="Only shows actors under PersistentLevel that have this in their name, class or tag"/>
+                    </DockPanel>
+                </Border>
+                <TreeView x:Name="LeftSide_TreeView" FontFamily="Consolas" Visibility="Collapsed" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{Binding}" ItemsSource="{Binding AllTreeViewNodesX}" FocusManager.IsFocusScope="True" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
                     <TreeView.Resources>
                         <HierarchicalDataTemplate DataType="{x:Type SharedUI:TreeViewEntry}" ItemsSource="{Binding Sublinks}">
                             <controls:TreeViewEntryContainer ContextMenu="{StaticResource EntryContextMenu}" Background="Transparent"  Padding="{Binding Path=(SharedUI:TouchComfySettings.TreeViewMargin)}">
@@ -455,6 +505,7 @@
                         <peregrineTreeView:NodeTreeSelectionBehavior SelectedItem="{Binding SelectedItem}" />
                     </b:Interaction.Behaviors>
                 </TreeView>
+                </DockPanel>
                 <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Grid.Row="1"/>
                 <TabControl Name="EditorTabs" Grid.Column="2" Grid.Row="1">
                     <TabItem Name="Intro_Tab" Header="Welcome">

@@ -1,0 +1,39 @@
+﻿<Window x:Class="LegendaryExplorer.Tools.PathfindingEditor.AddEnemyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add enemy"
+        Width="400"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="12">
+        <DockPanel>
+            <TextBlock Text="Enemy" Width="70" VerticalAlignment="Center"/>
+            <ComboBox Name="Enemy_ComboBox"/>
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock Text="How many" Width="70" VerticalAlignment="Center"/>
+            <ComboBox Name="Count_ComboBox" Width="60" HorizontalAlignment="Left"/>
+        </DockPanel>
+
+        <RadioButton Name="Direct_RadioButton" GroupName="Method" IsChecked="True" Margin="0,16,0,0" Content="Place directly"/>
+        <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="Gray" Text="They're standing there when the level loads. You can move them on the map like any other actor."/>
+
+        <RadioButton Name="Factory_RadioButton" GroupName="Method" Margin="0,12,0,0" Content="Actor factory"/>
+        <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="Gray" Text="They spawn from Kismet:"/>
+        <StackPanel Margin="20,4,0,0" IsEnabled="{Binding ElementName=Factory_RadioButton, Path=IsChecked}">
+            <RadioButton Name="Nearby_RadioButton" GroupName="Trigger" IsChecked="True" Content="When the player gets close"/>
+            <RadioButton Name="Loaded_RadioButton" GroupName="Trigger" Margin="0,4,0,0" Content="When the level loads"/>
+            <DockPanel Margin="0,4,0,0">
+                <RadioButton Name="Remote_RadioButton" GroupName="Trigger" VerticalAlignment="Center" Content="On remote event:"/>
+                <TextBox Name="RemoteEvent_TextBox" Margin="6,0,0,0" Text="SpawnEnemies" IsEnabled="{Binding ElementName=Remote_RadioButton, Path=IsChecked}"/>
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="_Add" IsDefault="True" Width="70" Height="25" Click="Add_Click"/>
+            <Button Content="_Cancel" IsCancel="True" Width="70" Height="25" Margin="8,0,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

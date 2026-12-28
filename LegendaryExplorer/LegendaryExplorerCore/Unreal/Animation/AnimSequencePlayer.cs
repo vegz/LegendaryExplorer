@@ -61,6 +61,9 @@ public class AnimSequencePlayer : AnimPlayer
 
     public int BoneCount => _bones?.Length ?? 0;
 
+    /// <summary>How many of the animation's tracks are for bones of the mesh (none: it can't move the mesh)</summary>
+    public int MatchedTrackCount { get; private set; }
+
     /// <summary>
     /// Maps animation bone names to skeleton bone indices and prepares for playback.
     /// </summary>
@@ -68,6 +71,7 @@ public class AnimSequencePlayer : AnimPlayer
     {
         _animSequence = animSequence;
         CurrentTime = 0;
+        MatchedTrackCount = 0;
         _skelToAnimMap.AsSpan().Fill(-1);
 
         if (animSequence == null || _bones == null)
@@ -102,6 +106,7 @@ public class AnimSequencePlayer : AnimPlayer
             if (nameToIndex.TryGetValue(animSequence.Bones[i], out int skelIdx))
             {
                 _skelToAnimMap[skelIdx] = i;
+                MatchedTrackCount++;
             }
         }
 

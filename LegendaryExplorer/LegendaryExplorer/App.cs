@@ -57,7 +57,8 @@ namespace LegendaryExplorer
             // TODO: UPDATER (using JPATCH?)
 
             // Boot single instance
-            var singleInstance = new SingleInstance.SingleInstance("LegendaryExplorer");
+            // The standalone Dialogue Editor is its own app: it runs alongside Legendary Explorer instead of handing over to it
+            var singleInstance = new SingleInstance.SingleInstance(AppBoot.DialogueEditorOnlyApp ? "LegendaryExplorerDialogueEditor" : "LegendaryExplorer");
             Current.Exit += (_, _) => singleInstance.Dispose();
 
             if(singleInstance.IsFirstInstance)

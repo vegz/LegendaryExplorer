@@ -48,6 +48,8 @@ public abstract class MeshComponentProxy : PrimitiveComponentProxy
     /// How the level's lights light the rendered LOD directly. Null if they don't (or it couldn't be read)
     /// </summary>
     protected MeshStaticLighting StaticLighting;
+    /// <summary>What the level's geometry (<see cref="LevelGeometry"/>) has the mesh as, if it's in it</summary>
+    internal MeshStaticLighting GeometryOwner => StaticLighting;
 
     /// <summary>
     /// For diagnostics: whether a light reaches the mesh under the viewport's current rules, directly or through its light environment.

@@ -19,6 +19,8 @@
            friendlyName="Touch Comfy Mode"/>
   <setting name="PackageEditor_ShowImpExpPrefix" type="bool" defaultvalue="true" category="Package Editor"
            friendlyName="Show imp/exp entry prefixes"/>
+  <setting name="PackageEditor_HideLevelPaths" type="bool" defaultvalue="true" category="Package Editor"
+           friendlyName="Hide paths in levels"/>
   <setting name="PackageEditor_ShowExportTypeIcons" type="bool" defaultvalue="true" category="Package Editor"
            friendlyName="Show export type icons"/>
   <setting name="PackageEditor_ShowTreeEntrySubText" type="bool" defaultvalue="true" category="Package Editor"

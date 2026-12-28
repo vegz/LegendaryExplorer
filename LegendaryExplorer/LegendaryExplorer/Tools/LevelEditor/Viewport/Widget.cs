@@ -229,7 +229,8 @@ public class Widget : UIElement
     private static Vector3 ViewDirection(LevelEditorRenderContext context, Vector3 point)
     {
         Vector3 toPoint = point - context.Camera.EyePosition;
-        return context.Camera.IsOrthographic || toPoint.LengthSquared() is 0 ? context.Camera.CameraForward : Vector3.Normalize(toPoint);
+        if (context.Camera.IsOrthographic) return context.Camera.OrthoDirection;
+        return toPoint.LengthSquared() is 0 ? context.Camera.CameraForward : Vector3.Normalize(toPoint);
     }
 
     /// <summary>The normal of the plane a dual-axis handle drags in: the axis it leaves out</summary>

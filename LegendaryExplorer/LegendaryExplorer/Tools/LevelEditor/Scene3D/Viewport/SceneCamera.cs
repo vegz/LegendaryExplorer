@@ -7,6 +7,9 @@ using System.Numerics;
 
 namespace LegendaryExplorer.Tools.LevelEditor.Scene3D;
 
+/// <summary>Which way an orthographic view looks</summary>
+public enum OrthographicView { TopDown, Front, Side }
+
 public class SceneCamera
 {
     private Vector3 position = Vector3.Zero;
@@ -49,6 +52,8 @@ public class SceneCamera
     public float OrthoDepthRange = 100_000;
     public bool FirstPerson = false;
     public bool IsOrthographic = false;
+    /// <summary>Which way the view looks while <see cref="IsOrthographic"/></summary>
+    public OrthographicView OrthoViewKind = OrthographicView.TopDown;
     public float OrthoWidth = 5000f; // world units visible horizontally in ortho mode
 
     // Saved perspective state for toggling back from ortho
@@ -182,7 +187,19 @@ public class SceneCamera
         }
     }
 
-    private static Matrix4x4 OrthoView(Vector3 position) => Matrix4x4.CreateLookToLeftHanded(position, -Vector3.UnitZ, Vector3.UnitY);
+    /// <summary>The world direction an orthographic view looks in: down, along -Y from the front (+X is right), or along +X from the side (+Y is right)</summary>
+    public Vector3 OrthoDirection => OrthoViewKind switch
+    {
+        OrthographicView.Front => -Vector3.UnitY,
+        OrthographicView.Side => Vector3.UnitX,
+        _ => -Vector3.UnitZ
+    };
+
+    /// <summary>The index of the world axis an orthographic view looks along, which it's clipped on</summary>
+    public int OrthoAxis => OrthoViewKind switch { OrthographicView.Front => 1, OrthographicView.Side => 0, _ => 2 };
+
+    private Matrix4x4 OrthoView(Vector3 position) =>
+        Matrix4x4.CreateLookToLeftHanded(position, OrthoDirection, OrthoViewKind is OrthographicView.TopDown ? Vector3.UnitY : Vector3.UnitZ);
 
     private Matrix4x4 firstPersonViewMatrix;
     public Matrix4x4 ViewMatrix

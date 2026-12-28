@@ -47,6 +47,11 @@ namespace LegendaryExplorer.Misc.AppSettings
             get => _packageeditor_showimpexpprefix;
             set => SetProperty(ref _packageeditor_showimpexpprefix, value);
         }
+        private static bool _packageeditor_hidelevelpaths = true;
+        public static bool PackageEditor_HideLevelPaths {
+            get => _packageeditor_hidelevelpaths;
+            set => SetProperty(ref _packageeditor_hidelevelpaths, value);
+        }
         private static bool _packageeditor_showexporttypeicons = true;
         public static bool PackageEditor_ShowExportTypeIcons {
             get => _packageeditor_showexporttypeicons;
@@ -447,6 +452,7 @@ namespace LegendaryExplorer.Misc.AppSettings
             PackageEditor_HideInterpreterHexBox = TryGetSetting(settingsJson, "packageeditor_hideinterpreterhexbox", true);
             PackageEditor_TouchComfyMode = TryGetSetting(settingsJson, "packageeditor_touchcomfymode", false);
             PackageEditor_ShowImpExpPrefix = TryGetSetting(settingsJson, "packageeditor_showimpexpprefix", true);
+            PackageEditor_HideLevelPaths = TryGetSetting(settingsJson, "packageeditor_hidelevelpaths", true);
             PackageEditor_ShowExportTypeIcons = TryGetSetting(settingsJson, "packageeditor_showexporttypeicons", true);
             PackageEditor_ShowTreeEntrySubText = TryGetSetting(settingsJson, "packageeditor_showtreeentrysubtext", true);
             PackageEditor_ShowExperiments = TryGetSetting(settingsJson, "packageeditor_showexperiments", false);
@@ -536,6 +542,7 @@ namespace LegendaryExplorer.Misc.AppSettings
                     settingsJson["packageeditor_hideinterpreterhexbox"] = PackageEditor_HideInterpreterHexBox.ToString();
                     settingsJson["packageeditor_touchcomfymode"] = PackageEditor_TouchComfyMode.ToString();
                     settingsJson["packageeditor_showimpexpprefix"] = PackageEditor_ShowImpExpPrefix.ToString();
+                    settingsJson["packageeditor_hidelevelpaths"] = PackageEditor_HideLevelPaths.ToString();
                     settingsJson["packageeditor_showexporttypeicons"] = PackageEditor_ShowExportTypeIcons.ToString();
                     settingsJson["packageeditor_showtreeentrysubtext"] = PackageEditor_ShowTreeEntrySubText.ToString();
                     settingsJson["packageeditor_showexperiments"] = PackageEditor_ShowExperiments.ToString();

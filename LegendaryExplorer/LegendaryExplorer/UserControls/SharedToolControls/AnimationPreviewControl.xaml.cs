@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using System.Windows;
@@ -38,6 +39,7 @@ public partial class AnimationPreviewControl : NotifyPropertyChangedControlBase
     private FaceFXAsset _lastFxActor;
     private FaceFXAnimSet _lastFxAnimSet;
     private FaceFXLine _lastFxLine;
+    private string _animError; // (the error this control last showed for an animation, so it's cleared when one loads)
 
     public SkeletalMesh CurrentMesh => _skm;
 
@@ -256,6 +258,16 @@ public partial class AnimationPreviewControl : NotifyPropertyChangedControlBase
                 _animPlayer = animSeqPlayer = new AnimSequencePlayer(_skm) { PlaybackSpeed = (float)PlaybackSpeed };
 
             animSeqPlayer.SetAnimation(animSequence);
+            if (animSeqPlayer.MatchedTrackCount == 0)
+            {
+                ShowAnimError(animSequence.Bones.All(b => b == "???")
+                    ? "This animation's track bone names couldn't be found (its BioAnimSetData's package couldn't be read), so it can't move the mesh."
+                    : "None of this animation's tracks are for this mesh's bones: pick a mesh with the skeleton it was made for.");
+            }
+            else
+            {
+                ShowAnimError(null);
+            }
 
             IsTimeMode = false;
             AnimSliderMin = 0;
@@ -273,9 +285,9 @@ public partial class AnimationPreviewControl : NotifyPropertyChangedControlBase
                 UpdateSkinningOneShot();
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Animation might not be compatible with this skeleton
+            ShowAnimError($"Error loading animation: {ex.Message}");
         }
     }
 
@@ -319,6 +331,19 @@ public partial class AnimationPreviewControl : NotifyPropertyChangedControlBase
         {
             _meshContext.ErrorText = $"Error loading FaceFx animation: {ex.Message}";
         }
+    }
+
+    private void ShowAnimError(string error)
+    {
+        if (error == null)
+        {
+            if (_animError != null && _meshContext.ErrorText == _animError) _meshContext.ErrorText = null;
+        }
+        else
+        {
+            _meshContext.ErrorText = error;
+        }
+        _animError = error;
     }
 
     public void ClearAnimation()

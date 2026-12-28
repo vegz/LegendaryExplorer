@@ -51,7 +51,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
         // v9: Textures now use .IsTexture() to get more texture class types. Add MaterialInstances to Materials.
         // v10: Meshes, materials and particle systems record their instanced full path, and materials their class and parent's path, for the Level Editor's asset pickers.
         // v11 Texture picks require full paths and class names.
-        public const string dbCurrentBuild = "11"; //If changes are made that invalidate old databases edit this.
+        public const string dbCurrentBuild = "13"; //If changes are made that invalidate old databases edit this.
 
         private int previousView { get; set; }
         private int _currentView;
@@ -269,6 +269,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
                 || (guiUsagesPanel.SelectedIndex >= 0 && currentView == 7)
                 || (lstbx_Lines.SelectedIndex >= 0 && currentView == 8)
                 || (currentView == 9 && lstbx_PlotUsages.SelectedIndex >= 0)
+                || (currentView == 10 && lstbx_RemoteEventUsages.SelectedIndex >= 0)
                 || (currentView == 0 && IsNotCND(lstbx_Files.SelectedItem));
         }
 
@@ -534,7 +535,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
             CurrentOverallOperationText = $"Database saved.";
             IsBusy = false;
             await Task.Delay(3000);
-            CurrentOverallOperationText = $"Database generated {CurrentDataBase.GenerationDate} Classes: {CurrentDataBase.ClassRecords.Count} Animations: {CurrentDataBase.Animations.Count} Materials: {CurrentDataBase.Materials.Count} Meshes: {CurrentDataBase.Meshes.Count} Particles: {CurrentDataBase.Particles.Count} Textures: {CurrentDataBase.Textures.Count} Elements: {CurrentDataBase.GUIElements.Count}";
+            CurrentOverallOperationText = $"Database generated {CurrentDataBase.GenerationDate} Classes: {CurrentDataBase.ClassRecords.Count} Animations: {CurrentDataBase.Animations.Count} Materials: {CurrentDataBase.Materials.Count} Meshes: {CurrentDataBase.Meshes.Count} Particles: {CurrentDataBase.Particles.Count} Textures: {CurrentDataBase.Textures.Count} Elements: {CurrentDataBase.GUIElements.Count} Remote Events: {CurrentDataBase.RemoteEvents.Count}";
         }
 
         public void ClearDataBase()
@@ -1291,6 +1292,9 @@ namespace LegendaryExplorer.Tools.AssetDatabase
                     case 0:
                         FilterBox.Watermark = "Search (by filename or source directory)";
                         break;
+                    case 10:
+                        FilterBox.Watermark = "Search (by remote event name)";
+                        break;
                     default:
                         FilterBox.Watermark = "Search";
                         break;
@@ -2030,6 +2034,11 @@ namespace LegendaryExplorer.Tools.AssetDatabase
                     viewPE.Filter = AssetFilters.PlotElementFilter.Filter;
                     lstbx.ItemsSource = viewPE;
                     break;
+                case 10: // Remote events
+                    ICollectionView viewRE = CollectionViewSource.GetDefaultView(CurrentDataBase.RemoteEvents);
+                    viewRE.Filter = AssetFilters.RemoteEventFilter.Filter;
+                    lstbx_RemoteEvents.ItemsSource = viewRE;
+                    break;
                 default: //Files
                     lstbx_Files.Items.Filter = FileFilter;
                     break;
@@ -2589,6 +2598,7 @@ namespace LegendaryExplorer.Tools.AssetDatabase
                 5 => animationsUsagesPanel.SelectedItem as IAssetUsage,
                 6 => vfxUsagesPanel.SelectedItem as IAssetUsage,
                 7 => guiUsagesPanel.SelectedItem as IAssetUsage,
+                10 => lstbx_RemoteEventUsages.SelectedItem as IAssetUsage,
                 _ => null
             };
         }

@@ -745,6 +745,7 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
             var d = new SaveFileDialog { Filter = $"*{extension}|*{extension}" };
             if (d.ShowDialog() == true)
             {
+                CommitObjectPositionsToPackage();
                 await Pcc.SaveAsync(d.FileName);
                 MessageBox.Show(this, "Done.");
             }
@@ -752,6 +753,7 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
 
         private async void SavePackage()
         {
+            CommitObjectPositionsToPackage();
             await Pcc.SaveAsync();
         }
 
@@ -796,6 +798,7 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
 
         public void postloadPackage(string filePath)
         {
+            PendingObjectPositions.Clear();
             try
             {
                 LoadSequences();
@@ -1145,6 +1148,11 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
 
             graphEditor.Enabled = false;
             graphEditor.UseWaitCursor = true;
+            if (fromFile && SelectedSequence != null && SelectedSequence != seqExport)
+            {
+                // Remember where the blocks were so they can be written to the package on save
+                CacheObjectPositionsForCurrentSequence();
+            }
             SelectedSequence = seqExport;
             SetupJSON(SelectedSequence);
             var selectedExports = SelectedObjects.Select(o => o.Export).ToList();
@@ -1158,6 +1166,15 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
                 else
                 {
                     SavedView = new(new(), RectangleF.Empty);
+                }
+
+                // Positions the user set this session (but hasn't saved to the package yet) win over the saved view
+                if (PendingObjectPositions.Remove(seqExport, out var pendingPositions))
+                {
+                    foreach ((int uIndex, PointF pos) in pendingPositions)
+                    {
+                        SavedView.Positions[uIndex] = pos;
+                    }
                 }
 
                 customSaveData.Clear();
@@ -1200,6 +1217,11 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
 
         private void SetupJSON(ExportEntry export)
         {
+            JSONpath = GetJSONPath(export);
+        }
+
+        private string GetJSONPath(ExportEntry export)
+        {
             string objectName =
                 System.Text.RegularExpressions.Regex.Replace(export.ObjectName.Name, @"[<>:""/\\|?*]", "");
             string viewsPath = Pcc.Game switch
@@ -1212,7 +1234,7 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
                 _ => ME3ViewsPath
             };
 
-            JSONpath = Path.Combine(viewsPath, $"{CurrentFile}.v2#{export.UIndex - 1}{objectName}.JSON");
+            return Path.Combine(viewsPath, $"{CurrentFile}.v2#{export.UIndex - 1}{objectName}.JSON");
         }
 
         public void GetObjects(ExportEntry export)
@@ -1675,6 +1697,209 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
         }
 
         private readonly Dictionary<int, PointF> customSaveData = new();
+
+        #region Object position persistence
+
+        /// <summary>
+        /// Block positions for sequences the user has viewed this session but that have not yet been written to the package.
+        /// Keyed by sequence export, value is (sequence object UIndex -> position).
+        /// </summary>
+        private readonly Dictionary<ExportEntry, Dictionary<int, PointF>> PendingObjectPositions = new();
+
+        /// <summary>
+        /// Games where the editor reads ObjPosX/ObjPosY when laying out a sequence (see <see cref="Layout"/>).
+        /// </summary>
+        private bool GameUsesObjPos => Pcc != null && (Pcc.Game is MEGame.ME1 or MEGame.UDK || Pcc.Game.IsLEGame());
+
+        private void CacheObjectPositionsForCurrentSequence()
+        {
+            if (!GameUsesObjPos || SelectedSequence == null || SelectedSequence.FileRef != Pcc || !CurrentObjects.Any())
+                return;
+
+            var positions = new Dictionary<int, PointF>();
+            foreach (SObj obj in CurrentObjects)
+            {
+                if (obj.Pickable)
+                {
+                    positions[obj.UIndex] = new PointF(obj.X + obj.Offset.X, obj.Y + obj.Offset.Y);
+                }
+            }
+            PendingObjectPositions[SelectedSequence] = positions;
+        }
+
+        /// <summary>
+        /// Writes the on-screen position of every sequence block (in the current sequence and any sequence viewed
+        /// since the last save) into its ObjPosX/ObjPosY properties so the layout is stored in the package file.
+        /// </summary>
+        private void CommitObjectPositionsToPackage()
+        {
+            if (!GameUsesObjPos)
+                return;
+
+            CacheObjectPositionsForCurrentSequence();
+
+            foreach ((ExportEntry sequence, Dictionary<int, PointF> positions) in PendingObjectPositions)
+            {
+                if (sequence.FileRef != Pcc)
+                    continue;
+
+                foreach ((int uIndex, PointF pos) in positions)
+                {
+                    if (!Pcc.TryGetUExport(uIndex, out ExportEntry seqObj))
+                        continue;
+
+                    int x = (int)Math.Round(pos.X);
+                    int y = (int)Math.Round(pos.Y);
+                    var props = seqObj.GetProperties();
+                    bool changed = false;
+                    if (props.GetProp<IntProperty>("ObjPosX")?.Value != x)
+                    {
+                        props.AddOrReplaceProp(new IntProperty(x, "ObjPosX"));
+                        changed = true;
+                    }
+                    if (props.GetProp<IntProperty>("ObjPosY")?.Value != y)
+                    {
+                        props.AddOrReplaceProp(new IntProperty(y, "ObjPosY"));
+                        changed = true;
+                    }
+                    if (changed)
+                    {
+                        seqObj.WriteProperties(props);
+                    }
+                }
+
+                SyncSavedViewFile(sequence, positions);
+            }
+
+            PendingObjectPositions.Clear();
+        }
+
+        /// <summary>
+        /// Keeps an existing saved-view JSON in step with the positions just written to the package,
+        /// so a stale view file doesn't override the package's layout the next time it is opened.
+        /// </summary>
+        private void SyncSavedViewFile(ExportEntry sequence, Dictionary<int, PointF> positions)
+        {
+            try
+            {
+                string path = GetJSONPath(sequence);
+                if (!File.Exists(path))
+                    return;
+
+                var view = JsonConvert.DeserializeObject<SavedViewData>(File.ReadAllText(path));
+                if (view?.Positions == null)
+                    return;
+
+                foreach ((int uIndex, PointF pos) in positions)
+                {
+                    view.Positions[uIndex] = pos;
+                }
+                File.WriteAllText(path, JsonConvert.SerializeObject(view));
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"Could not update saved view for {sequence.InstancedFullPath}: {e.Message}");
+            }
+        }
+
+        #endregion
+
+        #region Rename sequence
+
+        /// <summary>
+        /// Renames the sequence export itself (its object name). The ObjName property is not touched.
+        /// </summary>
+        private void RenameSequence(ExportEntry sequence)
+        {
+            if (sequence == null || !sequence.IsSequence())
+                return;
+
+            string currentName = sequence.ObjectName.Instanced;
+            string input = PromptDialog.Prompt(this,
+                "Enter a new object name for this sequence.\nAn instance number can be included, e.g. MySequence_2",
+                "Rename Sequence", currentName, true);
+            if (input == null)
+                return;
+
+            input = input.Trim();
+            if (input.Length == 0 || input == currentName)
+                return;
+
+            if (input.Any(char.IsWhiteSpace))
+            {
+                MessageBox.Show(this, "Object names cannot contain spaces.", "Rename Sequence", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            NameReference newName = NameReference.FromInstancedString(input);
+
+            // Two exports with the same parent and name would have the same full path, which breaks lookups
+            if (Pcc.Exports.Any(exp => exp != sequence && exp.idxLink == sequence.idxLink && exp.ObjectName == newName))
+            {
+                MessageBox.Show(this, $"Another object named '{newName.Instanced}' already exists in {sequence.ParentInstancedFullPath ?? "this package"}.",
+                    "Rename Sequence", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // The saved-view JSON filename includes the object name, so carry it over to the new name
+            string oldJsonPath = GetJSONPath(sequence);
+            sequence.ObjectName = newName;
+            string newJsonPath = GetJSONPath(sequence);
+            try
+            {
+                if (File.Exists(oldJsonPath) && !File.Exists(newJsonPath))
+                {
+                    File.Move(oldJsonPath, newJsonPath);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"Could not move saved view for renamed sequence: {e.Message}");
+            }
+
+            if (sequence == SelectedSequence)
+            {
+                SetupJSON(sequence);
+            }
+
+            if (sequence.GetProperty<StrProperty>("ObjName") is StrProperty objName)
+            {
+                MessageBox.Show(this,
+                    $"Sequence renamed to '{newName.Instanced}'.\n\nNote: this sequence also has an ObjName of '{objName.Value}', which the editor displays instead of the object name.",
+                    "Rename Sequence", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
+        /// Gets the sequence a node represents: the node itself for a Sequence, or the referenced sequence for a SequenceReference.
+        /// </summary>
+        private static ExportEntry GetRenameableSequence(SObj obj)
+        {
+            if (obj?.Export == null)
+                return null;
+            if (obj.Export.IsSequence())
+                return obj.Export;
+            if (obj.Export.ClassName == "SequenceReference"
+                && obj.Export.GetProperty<ObjectProperty>("oSequenceReference") is ObjectProperty seqRef
+                && obj.Export.FileRef.TryGetUExport(seqRef.Value, out ExportEntry referenced)
+                && referenced.IsSequence())
+            {
+                return referenced;
+            }
+            return null;
+        }
+
+        private void RenameSequenceInTree_Clicked(object sender, RoutedEventArgs e)
+        {
+            RenameSequence(SelectedItem?.Entry as ExportEntry);
+        }
+
+        private void RenameSequenceNode_Clicked(object sender, RoutedEventArgs e)
+        {
+            RenameSequence(GetRenameableSequence(CurrentObjects_ListBox.SelectedItem as SObj));
+        }
+
+        #endregion
         private bool panToSelection = true;
         private IMEPackage PackageQueuedForLoad;
         private string FileQueuedForLoad;
@@ -1981,6 +2206,13 @@ namespace LegendaryExplorer.Tools.Sequence_Editor
                     {
                         sequenceRefGotoMenuItem.Visibility = Visibility.Collapsed;
                     }
+                }
+
+                if (contextMenu.GetChild("renameSequenceMenuItem") is MenuItem renameSequenceMenuItem)
+                {
+                    renameSequenceMenuItem.Visibility = GetRenameableSequence(obj) != null
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
                 }
 
                 if (contextMenu.GetChild("extractSequenceMenuItem") is MenuItem extractSequenceMenuItem)

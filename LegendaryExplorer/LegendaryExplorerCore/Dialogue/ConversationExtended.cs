@@ -181,6 +181,8 @@ namespace LegendaryExplorerCore.Dialogue
             if (Sequence is ExportEntry sequence)
             {
                 var seqobjs = sequence.GetProperty<ArrayProperty<ObjectProperty>>("SequenceObjects");
+                if (seqobjs == null)
+                    return; // empty sequence: no node has interp data
 
                 var convStarts = new Dictionary<int, ExportEntry>();
                 foreach (var prop in seqobjs)
@@ -274,7 +276,7 @@ namespace LegendaryExplorerCore.Dialogue
             {
                 var seqobjs = sequence.GetProperty<ArrayProperty<ObjectProperty>>("SequenceObjects");
                 convStarts = new Dictionary<int, ExportEntry>();
-                foreach (var prop in seqobjs)
+                foreach (var prop in seqobjs ?? new ArrayProperty<ObjectProperty>("SequenceObjects"))
                 {
                     var seqobj = Sequence.FileRef.GetUExport(prop.Value);
                     if (seqobj.ClassName == "BioSeqEvt_ConvNode")
@@ -298,6 +300,8 @@ namespace LegendaryExplorerCore.Dialogue
                     // Find the interp data
                     var searchingExports = new List<ExportEntry> {convstart};
                     var seqActInterp = recursiveFindSeqActInterp(searchingExports, new List<ExportEntry>(), 10);
+                    if (seqActInterp == null)
+                        return null; // ConvNode not hooked up to an Interp
 
                     var varLinksProp = seqActInterp.GetProperty<ArrayProperty<StructProperty>>("VariableLinks");
                     if (varLinksProp != null)
@@ -436,6 +440,8 @@ namespace LegendaryExplorerCore.Dialogue
         {
             EntryList = new ObservableCollectionExtended<DialogueNodeExtended>();
             var entryprop = BioConvo.GetProp<ArrayProperty<StructProperty>>("m_EntryList");
+            if (entryprop == null)
+                return; // a conversation with no entries (e.g. half-built) - nothing to show
             int cnt = 0;
 
             foreach (StructProperty node in entryprop)

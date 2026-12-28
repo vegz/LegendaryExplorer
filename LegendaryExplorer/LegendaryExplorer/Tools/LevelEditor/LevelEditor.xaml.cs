@@ -310,12 +310,15 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         {
             if (RenderContext.IsActorVisible(actor)) visibleActors.Add(actor);
         }
+        //(only the scene: the gizmos, drawn after it, stay solid)
+        RenderContext.Wireframe = ShowWireframe;
         Span<RenderPass> passes = ShowCollision
             ? [RenderPass.Base, RenderPass.Hair, RenderPass.Lighting, RenderPass.Decals, RenderPass.Translucent, RenderPass.Collision]
             : [RenderPass.Base, RenderPass.Hair, RenderPass.Lighting, RenderPass.Decals, RenderPass.Translucent];
 
         //(after the Lighting pass, the queued light passes are drawn, then light environments' shadows, which darken the lit scene but not translucency)
-        RenderContext.RenderPasses(passes, doRenderPass ??= DoRenderPass);
+        try { RenderContext.RenderPasses(passes, doRenderPass ??= DoRenderPass); }
+        finally { RenderContext.Wireframe = false; }
 
         RenderContext.DrawUI();
     }
@@ -403,7 +406,7 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         if (camera.IsOrthographic)
         {
             camera.SavePerspectiveState();
-            PlaceOrthographicCamera(position.X, position.Y, position.Z);
+            PlaceOrthographicCamera(position);
         }
     }
 
@@ -415,7 +418,7 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         }
         else if (RenderContext.Camera.IsOrthographic)
         {
-            PlaceOrthographicCamera(0, 0, RenderContext.Camera.Position.Z);
+            PlaceOrthographicCamera(AtClip(Vector3.Zero));
         }
         else
         {
@@ -437,34 +440,46 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
     }
 
     private const float OrthoDepthMargin = 1000;
-    //the scene's lowest point when the top view was last placed, which its depth range reaches below
-    private float _orthoSceneBottom;
+    //how far the scene reached in the orthographic view's direction when it was last placed, which its depth range reaches past
+    private float _orthoSceneEnd;
 
     /// <summary>
-    /// Puts the orthographic camera over (x, y) at <paramref name="clipHeight"/>, the top view's near plane, with a depth range that reaches below everything in the scene
+    /// Puts the orthographic camera at <paramref name="position"/>, which its near plane goes through, with a depth range that reaches past everything in the scene
     /// </summary>
-    private void PlaceOrthographicCamera(float x, float y, float clipHeight)
+    private void PlaceOrthographicCamera(Vector3 position)
     {
-        _orthoSceneBottom = GetSceneBounds() is BoxSphereBounds bounds ? bounds.Origin.Z - bounds.BoxExtent.Z : -60_000;
-        RenderContext.Camera.Position = new Vector3(x, y, clipHeight);
+        Vector3 direction = RenderContext.Camera.OrthoDirection;
+        _orthoSceneEnd = GetSceneBounds() is BoxSphereBounds bounds ? Vector3.Dot(bounds.Origin, direction) + Vector3.Dot(bounds.BoxExtent, Vector3.Abs(direction)) : 60_000;
+        RenderContext.Camera.Position = position;
         UpdateOrthoDepthRange();
         OnPropertyChanged(nameof(TopDownClipHeight));
     }
 
-    private void UpdateOrthoDepthRange() =>
-        RenderContext.Camera.OrthoDepthRange = MathF.Max(RenderContext.Camera.Position.Z - _orthoSceneBottom + OrthoDepthMargin, 100_000);
+    private void UpdateOrthoDepthRange() => RenderContext.Camera.OrthoDepthRange =
+        MathF.Max(_orthoSceneEnd - Vector3.Dot(RenderContext.Camera.Position, RenderContext.Camera.OrthoDirection) + OrthoDepthMargin, 100_000);
+
+    /// <summary><paramref name="position"/>, on the orthographic view's clip plane</summary>
+    private Vector3 AtClip(Vector3 position)
+    {
+        int axis = RenderContext.Camera.OrthoAxis;
+        position[axis] = RenderContext.Camera.Position[axis];
+        return position;
+    }
 
     /// <summary>
     /// The height the top view is clipped at: what's above it isn't drawn, so a level can be seen under its ceilings. It's the top view's camera height,
-    /// which starts at the perspective camera's
+    /// which starts at the perspective camera's. The front and side views are clipped in the same way, along the axis they look in
     /// </summary>
     public float TopDownClipHeight
     {
-        get => RenderContext.Camera.IsOrthographic ? RenderContext.Camera.Position.Z : 0;
+        get => RenderContext.Camera.IsOrthographic ? RenderContext.Camera.Position[RenderContext.Camera.OrthoAxis] : 0;
         set
         {
-            if (!RenderContext.Camera.IsOrthographic || RenderContext.Camera.Position.Z == value) return;
-            RenderContext.Camera.Position = RenderContext.Camera.Position with { Z = value };
+            int axis = RenderContext.Camera.OrthoAxis;
+            Vector3 position = RenderContext.Camera.Position;
+            if (!RenderContext.Camera.IsOrthographic || position[axis] == value) return;
+            position[axis] = value;
+            RenderContext.Camera.Position = position;
             UpdateOrthoDepthRange();
             OnPropertyChanged();
         }
@@ -476,7 +491,13 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         if (RenderContext.Camera.IsOrthographic)
         {
             //(focusing keeps the clip height chosen)
-            PlaceOrthographicCamera(origin.X, origin.Y, RenderContext.Camera.Position.Z);
+            Vector3 position = AtClip(origin);
+            //(but a front or side view's moves back if it would cut off what's focused, which there's no ceiling to see under)
+            Vector3 direction = RenderContext.Camera.OrthoDirection;
+            float near = Vector3.Dot(origin, direction) - Vector3.Dot(fullBounds.BoxExtent, Vector3.Abs(direction)) - 1;
+            if (RenderContext.Camera.OrthoViewKind is not OrthographicView.TopDown && Vector3.Dot(position, direction) > near)
+                position += direction * (near - Vector3.Dot(position, direction));
+            PlaceOrthographicCamera(position);
             RenderContext.Camera.OrthoWidth = fullBounds.SphereRadius.Clamp(10, float.MaxValue) * 3f;
         }
         else
@@ -831,6 +852,11 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
             if (e.IsRepeat || (e.Key is Key.C ? CopyActor(null) : PasteActor(null))) e.Handled = true;
             return;
         }
+        if (RunSceneToolKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         //wherever focus is, if no control used the key
         if (e.Key is Key.Escape)
@@ -941,7 +967,8 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         PasteActorCommand = new RelayCommand(parameter => PasteActor(parameter as ContextMenu));
         UpgradeActorCommand = new RelayCommand(UpgradeActor);
         BakeSelectedActorsCommand = new RelayCommand(parameter => OpenLightmassBakerForActors(ResolveActionTargets(parameter)));
-        ToggleOrthoViewCommand = new GenericCommand(() => IsOrthographicView = !IsOrthographicView);
+        ToggleOrthoViewCommand = new GenericCommand(() => IsTopDownView = !IsTopDownView);
+        LoadSceneToolCommands();
         FocusFileCommand = new RelayCommand(parameter =>
         {
             if (parameter is OpenLevelFile file && file.Actors.FirstOrDefault(a => a is not EditorActorProxy && a.HasSpatialRepresentation) is { } actor)
@@ -1329,6 +1356,7 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         RenderContext.UpdateScene -= UpdateScene;
         RenderContext.RenderScene -= RenderScene;
         RenderContext.ActorPicked -= ViewportActorPicked;
+        RenderContext.ActorsBoxed -= ViewportActorsBoxed;
         RenderContext.ActorMenuRequested -= ViewportActorMenu;
 
         UndoHistory.PropertyChanged -= UndoHistory_PropertyChanged;
@@ -1347,6 +1375,7 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         RenderContext.UpdateScene += UpdateScene;
         RenderContext.RenderScene += RenderScene;
         RenderContext.ActorPicked += ViewportActorPicked;
+        RenderContext.ActorsBoxed += ViewportActorsBoxed;
         RenderContext.ActorMenuRequested += ViewportActorMenu;
 
         if (!string.IsNullOrEmpty(FileQueuedForLoad))
@@ -1428,32 +1457,65 @@ public partial class LevelEditor : TrackingNotifyPropertyChangedWindowBase, IAct
         }
     }
 
-    private bool _isOrthographicView;
-    public bool IsOrthographicView
+    /// <summary>Whether the view is the top, front or side one (<see cref="OrthographicMode"/>), instead of the perspective one</summary>
+    public bool IsOrthographicView => _orthographicMode is not null;
+    public bool IsTopDownView { get => _orthographicMode is OrthographicView.TopDown; set => ToggleOrthographicMode(OrthographicView.TopDown, value); }
+    public bool IsFrontView { get => _orthographicMode is OrthographicView.Front; set => ToggleOrthographicMode(OrthographicView.Front, value); }
+    public bool IsSideView { get => _orthographicMode is OrthographicView.Side; set => ToggleOrthographicMode(OrthographicView.Side, value); }
+
+    private void ToggleOrthographicMode(OrthographicView view, bool on)
     {
-        get => _isOrthographicView;
+        if (on) OrthographicMode = view;
+        else if (_orthographicMode == view) OrthographicMode = null;
+    }
+
+    /// <summary>What <see cref="TopDownClipHeight"/> is measured along in the current view</summary>
+    public string ClipLabel => _orthographicMode switch
+    {
+        OrthographicView.Front => "Clip Y",
+        OrthographicView.Side => "Clip X",
+        _ => "Clip height"
+    };
+
+    private OrthographicView? _orthographicMode;
+    /// <summary>The orthographic view, or null for the perspective one</summary>
+    public OrthographicView? OrthographicMode
+    {
+        get => _orthographicMode;
         set
         {
-            if (SetProperty(ref _isOrthographicView, value))
+            if (_orthographicMode == value) return;
+            //(a drag's math is the view's it started in)
+            CancelViewportDrag();
+            bool wasOrthographic = _orthographicMode is not null;
+            _orthographicMode = value;
+            SceneCamera camera = RenderContext.Camera;
+            //each starts from the perspective view, which switching back returns to
+            if (wasOrthographic)
             {
-                if (value)
-                {
-                    //clipped where the camera is, so the view from inside a room is of that room, not its ceiling
-                    float eyeHeight = RenderContext.Camera.EyePosition.Z;
-                    RenderContext.Camera.SavePerspectiveState();
-                    RenderContext.Camera.IsOrthographic = true;
-                    var pos = RenderContext.Camera.Position;
-                    PlaceOrthographicCamera(pos.X, pos.Y, eyeHeight);
-                    float focusDepth = RenderContext.Camera.FocusDepth;
-                    RenderContext.Camera.OrthoWidth = MathF.Max(focusDepth * 4f, 500f);
-                }
-                else
-                {
-                    RenderContext.Camera.IsOrthographic = false;
-                    RenderContext.Camera.RestorePerspectiveState();
-                    OnPropertyChanged(nameof(TopDownClipHeight));
-                }
+                camera.IsOrthographic = false;
+                camera.RestorePerspectiveState();
             }
+            if (value is { } view)
+            {
+                //clipped where the camera is, so the view from inside a room is of that room, not its ceiling or outer walls
+                Vector3 position = camera.Position;
+                Vector3 eye = camera.EyePosition;
+                camera.SavePerspectiveState();
+                camera.OrthoViewKind = view;
+                camera.IsOrthographic = true;
+                position[camera.OrthoAxis] = eye[camera.OrthoAxis];
+                PlaceOrthographicCamera(position);
+                //(changing which way it looks keeps the zoom)
+                if (!wasOrthographic) camera.OrthoWidth = MathF.Max(camera.FocusDepth * 4f, 500f);
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsOrthographicView));
+            OnPropertyChanged(nameof(IsTopDownView));
+            OnPropertyChanged(nameof(IsFrontView));
+            OnPropertyChanged(nameof(IsSideView));
+            OnPropertyChanged(nameof(ClipLabel));
+            OnPropertyChanged(nameof(TopDownClipHeight));
         }
     }
 

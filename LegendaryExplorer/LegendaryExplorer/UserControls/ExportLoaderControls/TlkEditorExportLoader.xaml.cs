@@ -69,6 +69,34 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
             private set => SetProperty(ref isFileBackedTlkLoaded, value);
         }
 
+        // Shared, so that it stays off in the next TLK that's opened
+        private static bool saveToOtherTlk = true;
+        public bool SaveToOtherTlk
+        {
+            get => saveToOtherTlk;
+            set => SetProperty(ref saveToOtherTlk, value);
+        }
+
+        private Dictionary<TLKStringRef, TlkGenderSync.Original> originalStrings = new();
+
+        private ExportEntry otherTlk;
+        /// <summary>
+        /// The _M version of the loaded TLK, or the normal version if an _M one is loaded
+        /// </summary>
+        private ExportEntry OtherTlk
+        {
+            get => otherTlk;
+            set
+            {
+                otherTlk = value;
+                OnPropertyChanged(nameof(HasOtherTlk));
+                OnPropertyChanged(nameof(SaveToOtherTlkText));
+                OnPropertyChanged(nameof(SaveToOtherTlk));
+            }
+        }
+        public bool HasOtherTlk => OtherTlk is not null;
+        public string SaveToOtherTlkText => $"Also save to {OtherTlk?.ObjectName.Instanced.Replace("_", "__")}"; // A single _ would be a keyboard shortcut
+
         private void LoadCommands()
         {
             SaveCommand = new RelayCommand(SaveString, CanSaveString);
@@ -123,9 +151,19 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
 
         private void CommitTLK(object obj)
         {
+            // Writing to the export can reload it, so get everything first
+            List<TLKStringRef> strings = LoadedStrings;
+            Dictionary<TLKStringRef, TlkGenderSync.Original> before = originalStrings;
+            ExportEntry other = SaveToOtherTlk ? OtherTlk : null;
+
             var huff = new HuffmanCompression();
-            huff.LoadInputData(LoadedStrings);
+            huff.LoadInputData(strings);
             huff.SerializeTalkfileToExport(CurrentLoadedExport);
+            if (other is not null)
+            {
+                TlkGenderSync.CopyEdits(before, strings, other);
+            }
+            originalStrings = TlkGenderSync.TakeSnapshot(LoadedStrings);
             FileModified = false;
         }
 
@@ -163,6 +201,8 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
         public override void Dispose()
         {
             CurrentLoadedExport = null;
+            OtherTlk = null;
+            originalStrings = new();
             IsFileBackedTlkLoaded = false;
             _currentMe2Me3Me2Me3TalkFile = null;
             LoadedStrings?.Clear();
@@ -178,6 +218,8 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
             CleanedStrings.ClearEx(); //clear strings Ex does this in bulk (faster)
             CleanedStrings.AddRange(LoadedStrings.Where(x => x.StringID > 0).ToList()); //nest it remove 0 strings.
             CurrentLoadedExport = exportEntry;
+            originalStrings = TlkGenderSync.TakeSnapshot(LoadedStrings);
+            OtherTlk = TlkGenderSync.FindOther(exportEntry);
             editBox.Text = NO_STRING_SELECTED; //Reset ability to save, reset edit box if export changed.
             FileModified = false;
         }
@@ -186,6 +228,7 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
 
         public override void UnloadExport()
         {
+            OtherTlk = null;
             IsFileBackedTlkLoaded = false;
             FileModified = false;
         }
@@ -510,9 +553,17 @@ namespace LegendaryExplorer.UserControls.ExportLoaderControls
             {
                 if (CurrentLoadedExport is not null)
                 {
+                    ExportEntry export = CurrentLoadedExport;
+                    ExportEntry other = SaveToOtherTlk ? OtherTlk : null;
+                    Dictionary<TLKStringRef, TlkGenderSync.Original> before = TlkGenderSync.TakeSnapshot(new ME1TalkFile(export).StringRefs);
+
                     var compressor = new HuffmanCompression();
                     compressor.LoadInputData(openFileDialog.FileName);
-                    compressor.SerializeTalkfileToExport(CurrentLoadedExport);
+                    compressor.SerializeTalkfileToExport(export);
+                    if (other is not null)
+                    {
+                        TlkGenderSync.CopyEdits(before, new ME1TalkFile(export).StringRefs, other);
+                    }
                 }
                 else if (_currentMe2Me3Me2Me3TalkFile is not null)
                 {

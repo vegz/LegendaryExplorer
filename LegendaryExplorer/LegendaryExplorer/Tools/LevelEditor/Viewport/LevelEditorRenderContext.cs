@@ -308,7 +308,9 @@ public partial class LevelEditorRenderContext : MeshRenderContext
                 return PushedOut(origin + direction * distance, face);
             return hit is { } location ? PushedOut(location, normal) : new(origin + direction * 20, null);
         }
-        return new(Camera.IsOrthographic ? origin with { Z = 0 } : origin + direction * 50, null);
+        if (!Camera.IsOrthographic) return new(origin + direction * 50, null);
+        origin[Camera.OrthoAxis] = 0;
+        return new(origin, null);
 
         PlacementPoint PushedOut(Vector3 location, Vector3? normal)
         {
@@ -393,6 +395,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
     {
         if (!actor.HasSpatialRepresentation) return false;
         if (IsActorSelected(actor)) return true;
+        if (IsHiddenByUser(actor)) return false;
         if (actor.OwningFile?.IsVisible == false) return false;
         if (actor is DecalActorProxy)
             return GetCategoryState("Effects helpers").IsVisible || GetCategoryState("Decals").IsVisible;
@@ -434,7 +437,8 @@ public partial class LevelEditorRenderContext : MeshRenderContext
     private ModifierKeys? clickModifiers;
 
     /// <summary>Whether a transform, light handle, spline tangent or terrain stroke is in progress, including controller transforms.</summary>
-    public bool IsDragging => TransformWidget.IsDragging || LightGizmo.IsDragging || SplineGizmo.IsDragging || TerrainSculpt?.IsStroking == true;
+    public bool IsDragging => TransformWidget.IsDragging || LightGizmo.IsDragging || SplineGizmo.IsDragging || TerrainSculpt?.IsStroking == true
+        || IsBoxSelecting;
 
     public override bool HoldsMouseCapture => (IsDragging && !TransformWidget.IsGamepadDrag) || base.HoldsMouseCapture;
 
@@ -452,7 +456,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
         {
             if (usingGamepad) return Cursors.None;
             if (TransformWidget.IsDuplicateDrag) return CopyCursor;
-            if (PlaceAt is not null || TerrainSculpt is not null) return Cursors.Cross;
+            if (IsBoxSelecting || PlaceAt is not null || TerrainSculpt is not null) return Cursors.Cross;
             return !IsDragging && TransformWidget.CurrentAxis is not EWidgetAxis.None && TransformWidget.CanDuplicateDrag
                 && CurrentModifiers() is ModifierKeys.Alt ? CopyCursor : null;
         }
@@ -487,6 +491,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
         LightGizmo.EndDrag(reason);
         SplineGizmo.EndDrag(reason);
         TerrainSculpt?.EndStroke(reason);
+        EndBoxSelect(reason);
     }
 
     public override bool MouseUp(MouseButtons button, int x, int y) => MouseUp(button, x, y, Keyboard.Modifiers);
@@ -575,6 +580,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
             }
         }
         if (button is MouseButtons.Left) clickModifiers = modifiers;
+        if (button is MouseButtons.Left && BeginBoxSelect(x, y, modifiers)) return true;
         //a press on a terrain is the brush's; anywhere else the camera's, as usual
         if (button is MouseButtons.Left && TerrainSculpt is { } sculpt && sculpt.BeginStroke(this, x, y, modifiers))
         {
@@ -685,7 +691,8 @@ public partial class LevelEditorRenderContext : MeshRenderContext
                 EndDrag(DragEndReason.Completed);
                 return true;
             }
-            if (TransformWidget.IsDragging) TransformWidget.Drag(this, x, y);
+            if (IsBoxSelecting) boxEnd = (x, y);
+            else if (TransformWidget.IsDragging) TransformWidget.Drag(this, x, y);
             else if (LightGizmo.IsDragging) LightGizmo.Drag(this, x, y);
             //(a stroke is applied each frame, where the cursor now is)
             else if (SplineGizmo.IsDragging) SplineGizmo.Drag(this, x, y);
@@ -817,6 +824,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
             if (uiElem == TransformWidget && !TransformWidget.HasVisibleTarget(this)) continue;
             uiElem.Draw(this);
         }
+        DrawSelectionBox();
         UIPrimitives.Render(this);
     }
 
@@ -877,6 +885,7 @@ public partial class LevelEditorRenderContext : MeshRenderContext
         DrawList_3D.DisposeAndClear();
         DrawList_UI.Clear();
         TransformWidget.ClearTargets();
+        hiddenActors.Clear();
         SetSelection(null);
         LightGizmo.Attach = null;
         SplineGizmo.Attach = null;

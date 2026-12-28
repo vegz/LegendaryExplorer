@@ -1513,6 +1513,11 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
             var node = (PathfindingNodeMaster)sender;
             //int n = node.Index;
 
+            if (IsPathDrawingClick(e))
+            {
+                return; // PathfindingMouseListener handles this
+            }
+
             if (e.Shift)
             {
                 PathfindingEditorWPF_ReachSpecsPanel.SetDestinationNode(node.UIndex);
@@ -1724,7 +1729,9 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
                 //Do a full refresh
                 ExportEntry selectedExport = ActiveNodes_ListBox.SelectedItem as ExportEntry;
                 RefreshGraph();
+                ChangingSelectionByGraphClick = true; // Don't move the view just because something was added
                 ActiveNodes_ListBox.SelectedItem = selectedExport;
+                ChangingSelectionByGraphClick = false;
                 return;
             }
 
@@ -3327,7 +3334,159 @@ namespace LegendaryExplorer.Tools.PathfindingEditor
                 catch { }
                 _pathfinderWindow.StatusText = $"[{X},{Y}]";
             }
+
+            public override void OnMouseDown(object sender, PInputEventArgs e)
+            {
+                base.OnMouseDown(sender, e);
+                if (!IsPathDrawingClick(e)) return;
+
+                // Clicked on a pathfinding node: link to it. Clicked on anything else: put a new node there.
+                PNode picked = e.PickedNode;
+                while (picked is not null and not PathfindingNodeMaster)
+                {
+                    picked = picked.Parent;
+                }
+                ExportEntry clickedNode = picked is PathfindingNodeMaster { export: { } export } && PathDrawing.IsNavNode(export) ? export : null;
+                PointF position = e.Position;
+
+                // Drawing rebuilds the graph, so let Piccolo finish with this click first
+                PathfindingEditorWindow window = _pathfinderWindow;
+                window.Dispatcher.BeginInvoke(() => window.DrawPath(clickedNode, position));
+            }
         }
+
+        #region PathDrawing
+        // Nodes drawn since the path was started, and the existing node it was started from
+        private readonly List<ExportEntry> DrawnPath = new();
+        private ExportEntry DrawnPathStart;
+
+        private static bool IsPathDrawingClick(PInputEventArgs e) => e.Control && !e.Shift && e.Button == System.Windows.Forms.MouseButtons.Left;
+
+        /// <summary>
+        /// Ctrl + click on the map. Extends the path from the selected node to the clicked spot, or links it to the clicked node.
+        /// </summary>
+        private void DrawPath(ExportEntry clickedNode, PointF position)
+        {
+            if (Pcc is null) return;
+
+            if (ActiveNodes_ListBox.SelectedItem is not ExportEntry selected || !PathDrawing.IsNavNode(selected))
+            {
+                if (clickedNode is not null)
+                {
+                    ActiveNodes_ListBox.SelectedItem = clickedNode;
+                }
+                else
+                {
+                    MessageBox.Show(this, "Click the path node you want to start from first, then Ctrl + click the map to draw a path from it.\n\n" +
+                                          "If there aren't any path nodes on the map, open a different file for this area. In LE1 they're usually in the DSG files.", "Draw path");
+                }
+                return;
+            }
+            if (selected == clickedNode) return;
+
+            if (DrawnPath.Count == 0 || DrawnPath[^1] != selected)
+            {
+                DrawnPath.Clear();
+                DrawnPathStart = selected;
+            }
+
+            ExportEntry newSelection;
+            try
+            {
+                AllowRefresh = false;
+                if (clickedNode is not null)
+                {
+                    bool closesLoop = clickedNode == DrawnPathStart || DrawnPath.Contains(clickedNode);
+                    DrawnPath.AddRange(PathDrawing.ConnectPath(selected, clickedNode));
+                    if (!closesLoop)
+                    {
+                        PathDrawing.SlopeHeights(DrawnPathStart, DrawnPath, clickedNode);
+                    }
+                    DrawnPath.Clear();
+                    newSelection = clickedNode;
+                }
+                else
+                {
+                    // Nodes are drawn as 50x50 shapes with their location at the top left. Center the new one on the cursor.
+                    var target = new Vector3(position.X - 25, position.Y - 25, PathDrawing.GetLocation(selected).Z);
+                    if (Vector3.Distance(PathDrawing.GetLocation(selected), target) < PathDrawing.MinLinkLength) return;
+
+                    DrawnPath.AddRange(PathDrawing.ExtendPath(selected, target));
+                    newSelection = DrawnPath[^1];
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(this, ex.Message, "Draw path");
+                return;
+            }
+            finally
+            {
+                AllowRefresh = true;
+            }
+
+            RefreshGraph();
+            // Same as clicking the node, so the view stays where it is
+            ChangingSelectionByGraphClick = true;
+            ActiveNodes_ListBox.SelectedItem = newSelection;
+            ChangingSelectionByGraphClick = false;
+        }
+        #endregion
+
+        #region Enemies
+        private void AddEnemy_Clicked(object sender, RoutedEventArgs e)
+        {
+            if (ActiveNodes_ListBox.SelectedItem is not ExportEntry node) return;
+            if (Pcc.Game is not MEGame.LE1)
+            {
+                MessageBox.Show(this, "Adding enemies only works for LE1 right now.", "Add enemy");
+                return;
+            }
+            if (!PathDrawing.IsNavNode(node))
+            {
+                MessageBox.Show(this, "Right click a path node instead. Enemies need to start on a path.", "Add enemy");
+                return;
+            }
+
+            var dialog = new AddEnemyDialog(this);
+            if (dialog.ShowDialog() != true) return;
+
+            EnemyPlacer.Result result;
+            try
+            {
+                AllowRefresh = false;
+                System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+                result = dialog.UseFactory
+                    ? EnemyPlacer.AddSpawner(node, dialog.Enemy, dialog.Count, dialog.Trigger, dialog.RemoteEvent)
+                    : EnemyPlacer.PlaceDirectly(node, dialog.Enemy, dialog.Count);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException)
+            {
+                MessageBox.Show(this, ex.Message, "Add enemy");
+                return;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Something went wrong partway through, so don't save this file. Reopen it and try again.\n\n{ex.Message}", "Add enemy");
+                return;
+            }
+            finally
+            {
+                System.Windows.Input.Mouse.OverrideCursor = null;
+                AllowRefresh = true;
+            }
+
+            if (!dialog.UseFactory)
+            {
+                ShowActorsLayer = true; // So they can be seen on the map
+            }
+            RefreshGraph();
+            if (result.Problems.Count > 0)
+            {
+                new ListDialog(result.Problems, "Add enemy", "The enemies were added, but some of what they use couldn't be copied:", this).Show();
+            }
+        }
+        #endregion
 
         #region LevelOperations
         private void AddExportToLevel()
